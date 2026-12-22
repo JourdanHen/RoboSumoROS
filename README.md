@@ -134,4 +134,4 @@ rosrun robo_sumo sumo_monitor.py
 ## Autor
 
 **Jourdan Henrique Martins Pereira**  
-Engenharia de Sistemas — Universidade Federal de Minas Gerais (UFMG)
+Engenheiro de Sistemas — Universidade Federal de Minas Gerais (UFMG)
