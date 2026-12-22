@@ -14,42 +14,41 @@ try:
 except Exception:
     HAS_TTY = False
 
+STRATEGIES = [
+    "padrao",       # 1: Busca reta lenta + giro 150 na borda + ataque frontal
+    "tornado",      # 2: Giro radar no centro c/ 2 bandeiras abertas + bote
+    "arco_flanco",  # 3: Abertura curva p/ flanco c/ bandeira interna de isca
+    "matador",      # 4: Toureiro (isca com 1 bandeira + esquiva lateral + contra-ataque)
+    "woodpecker",   # 5: Pica-pau (pulsos anda/para + finta de bandeiras)
+    "emboscada",    # 6: Recuo tatico na largada + espera c/ bandeiras + contra-ataque
+]
+
 STANDALONE_HELP = """
 ====================================================================
-   CONTROLADOR CONVENCIONAL — MODO 1 (Execucao Direta)
+   CONTROLADOR CONVENCIONAL MULTI-ESTRATEGIA
 ====================================================================
-Teclas neste terminal (sem precisar apertar Enter):
+Teclas neste terminal:
   s : Liga / Pausa o robo
-  b : Abre / Fecha as bandeiras (90° <-> 0°)
+  e : Troca a estrategia deste robo (padrao/tornado/arco_flanco/matador/woodpecker/emboscada)
+  b : Abre / Fecha manualmente as bandeiras (quando PARADO)
   q : Para o robo e encerra
-
-DICA: Para controlar 2 robos ao mesmo tempo e trocar de ringue use:
-  rosrun robo_sumo sumo_arena.py
-E para acompanhar sensores/estados em outro terminal use:
-  rosrun robo_sumo sumo_monitor.py
 ====================================================================
 """
 
 
 class SumoControllerV1:
-    """
-    Modo 1 do Controlador Convencional:
-      - BUSCA          : Anda devagar pelo ringue procurando o oponente.
-      - BORDA_RECUO    : Recuo curto ao tocar na borda branca.
-      - BORDA_GIRO_150 : Gira 150 graus pelos encoders das rodas e volta a buscar.
-      - ALINHAR        : Gira ate alinhar o oponente no sensor central (FC).
-      - ATACAR         : Avanca com potencia maxima mantendo alinhamento.
-    """
-
     WHEEL_RADIUS = 0.016
     WHEEL_SEPARATION = 0.082
     TURN_150_RAD = math.radians(150.0)
     SLIP_COMPENSATION = 1.06
+    HALF_PI = math.pi / 2.0
 
     def __init__(self):
         self.ns = rospy.get_param("~robot_ns", "sumo1").strip("/")
         auto_start = rospy.get_param("~auto_start", True)
         self.interactive_keys = rospy.get_param("~interactive_keys", True)
+        init_strat = str(rospy.get_param("~strategy", "padrao")).strip().lower()
+        self.strategy = init_strat if init_strat in STRATEGIES else "padrao"
 
         self.v_search = rospy.get_param("~v_search", 0.20)
         self.v_attack = rospy.get_param("~v_attack", 0.68)
@@ -65,20 +64,36 @@ class SumoControllerV1:
         self.wheel_pos = None
 
         self.active = bool(auto_start)
-        self.flags_down = False
+        self.flag_targets = (0.0, 0.0)
         self.state = "BUSCA" if self.active else "PARADO"
-        self.state_start = rospy.Time.now()
+        now = rospy.Time.now()
+        self.state_start = now
+        self.match_start = now
+        self.opening_done = False
+        self.last_dodge_time = rospy.Time(0)
+
         self.turn_dir = 1.0
         self.turn_accum = 0.0
         self.last_seen_dir = 0.0
         self.last_seen_time = rospy.Time(0)
 
         self.pub_vel = rospy.Publisher(f"/{self.ns}/cmd_vel", Twist, queue_size=5)
-        self.pub_flags = rospy.Publisher(f"/{self.ns}/flags/both", Float64, queue_size=5)
+        self.pub_flag_l = rospy.Publisher(
+            f"/{self.ns}/flags/left", Float64, queue_size=5, latch=True
+        )
+        self.pub_flag_r = rospy.Publisher(
+            f"/{self.ns}/flags/right", Float64, queue_size=5, latch=True
+        )
         self.pub_state = rospy.Publisher(
             f"/{self.ns}/controller_state", String, queue_size=5, latch=True
         )
+        self.pub_strat = rospy.Publisher(
+            f"/{self.ns}/active_strategy", String, queue_size=5, latch=True
+        )
+
         self.pub_state.publish(String(self.state))
+        self.pub_strat.publish(String(self.strategy))
+        self.set_flags(0.0, 0.0, force=True)
 
         rospy.Subscriber(
             f"/{self.ns}/opponent_sensors", Float32MultiArray, self.opp_cb, queue_size=1
@@ -89,8 +104,27 @@ class SumoControllerV1:
         rospy.Subscriber(
             f"/{self.ns}/joint_states", JointState, self.joint_cb, queue_size=1
         )
-        # Canal global da arena para ligar/pausar/resetar os 2 robos ao mesmo tempo!
         rospy.Subscriber("/sumo_arena/command", String, self.arena_cmd_cb, queue_size=10)
+        rospy.Subscriber(f"/{self.ns}/set_strategy", String, self.strategy_cb, queue_size=5)
+
+    def set_flags(self, left_rad: float, right_rad: float, force: bool = False):
+        target = (round(float(left_rad), 4), round(float(right_rad), 4))
+        if force or target != self.flag_targets:
+            self.flag_targets = target
+            self.pub_flag_l.publish(Float64(target[0]))
+            self.pub_flag_r.publish(Float64(target[1]))
+
+    def set_strategy_name(self, name: str):
+        clean = name.strip().lower()
+        if clean == "next":
+            idx = (STRATEGIES.index(self.strategy) + 1) % len(STRATEGIES)
+            clean = STRATEGIES[idx]
+        if clean in STRATEGIES:
+            self.strategy = clean
+            self.pub_strat.publish(String(self.strategy))
+
+    def strategy_cb(self, msg: String):
+        self.set_strategy_name(msg.data)
 
     def opp_cb(self, msg: Float32MultiArray):
         if len(msg.data) >= 5:
@@ -124,28 +158,22 @@ class SumoControllerV1:
             self.set_active(not self.active)
         elif cmd == "reset":
             self.set_active(False)
-        elif cmd == "flags_toggle":
-            self.toggle_flags()
-        elif cmd == "flags_up":
-            self.flags_down = False
-            self.pub_flags.publish(Float64(0.0))
-        elif cmd == "flags_down":
-            self.flags_down = True
-            self.pub_flags.publish(Float64(math.pi / 2.0))
+            # Na largada regulamentar (10x10cm), bandeiras voltam levantadas p/ cima!
+            self.set_flags(0.0, 0.0, force=True)
 
     def set_active(self, enable: bool):
         self.active = enable
         self.last_seen_dir = 0.0
         self.turn_accum = 0.0
+        self.opening_done = False
+        now = rospy.Time.now()
         if not enable:
             self.pub_vel.publish(Twist())
             self.set_state("PARADO")
         else:
-            self.set_state("BUSCA")
-
-    def toggle_flags(self):
-        self.flags_down = not self.flags_down
-        self.pub_flags.publish(Float64(math.pi / 2.0 if self.flags_down else 0.0))
+            self.match_start = now
+            self.last_dodge_time = rospy.Time(0)
+            self.set_state("ABERTURA" if self.strategy in ("arco_flanco", "emboscada") else "BUSCA")
 
     def set_state(self, new_state: str):
         if self.state != new_state:
@@ -164,14 +192,18 @@ class SumoControllerV1:
             return
 
         now = rospy.Time.now()
+        match_dt = (now - self.match_start).to_sec()
         fl_b, fr_b, rl_b, rr_b = self.border
         fl_d, fc_d, fr_d, sl_d, sr_d = self.opp
         twist = Twist()
 
-        # 1) Borda branca frontal -> recuo curto + giro de 150 graus
+        # =====================================================================
+        # PRIORIDADE 1 (INEGOCIAVEL): Seguranca de Borda Branca
+        # =====================================================================
         if (fl_b or fr_b) and self.state not in ("BORDA_RECUO", "BORDA_GIRO_150"):
             self.turn_dir = -1.0 if (fl_b and not fr_b) else 1.0
             self.last_seen_dir = 0.0
+            self.opening_done = True
             self.set_state("BORDA_RECUO")
 
         if self.state == "BORDA_RECUO":
@@ -197,20 +229,119 @@ class SumoControllerV1:
                 self.pub_vel.publish(twist)
                 return
 
+        # Se estiver recuando numa manobra tatica (matador/emboscada) e a traseira tocar a borda, aborta o recuo!
         if rl_b or rr_b:
-            twist.linear.x = 0.30
+            self.opening_done = True
+            if self.state in ("MATADOR_ESQUIVA", "ABERTURA"):
+                self.set_state("BUSCA")
+            twist.linear.x = 0.32
             self.pub_vel.publish(twist)
             return
 
-        # 2) Deteccao do oponente -> alinhar com sensor central (FC) e atacar com tudo
+        # =====================================================================
+        # MANOBRA EM EXECUCAO: Esquiva e Contra-Ataque do MATADOR (Toureiro)
+        # =====================================================================
+        if self.state == "MATADOR_ESQUIVA":
+            # Mantem bandeira esquerda aberta (capa) enquanto tira o chassi em curva de re p/ direita
+            self.set_flags(self.HALF_PI, 0.0)
+            if self.state_elapsed() < 0.34:
+                twist.linear.x = -0.40
+                twist.angular.z = 4.6
+                self.pub_vel.publish(twist)
+                return
+            self.set_state("MATADOR_GIRO")
+
+        if self.state == "MATADOR_GIRO":
+            # Recolhe a capa e gira forte p/ pegar o flanco/costas do rival que passou direto
+            self.set_flags(0.0, 0.0)
+            if fc_d < self.detect_range or self.state_elapsed() >= 0.32:
+                self.set_state("ATACAR" if fc_d < self.detect_range else "BUSCA")
+            else:
+                twist.linear.x = 0.08
+                twist.angular.z = 5.2
+                self.pub_vel.publish(twist)
+                return
+
+        # =====================================================================
+        # ROTINAS DE ABERTURA DE LARGADA (arco_flanco e emboscada)
+        # =====================================================================
+        if not self.opening_done:
+            if self.strategy == "arco_flanco":
+                # 0.00-0.18s: pivo rapido p/ direita (-45 deg); 0.18-0.95s: arco veloz c/ bandeira esquerda estendida pro centro
+                if match_dt < 0.18:
+                    self.set_state("ABERTURA_FLANCO")
+                    self.set_flags(self.HALF_PI, 0.0)
+                    twist.linear.x = 0.15
+                    twist.angular.z = -4.6
+                    self.pub_vel.publish(twist)
+                    return
+                elif match_dt < 0.95 and sl_d >= 0.45 and fc_d >= 0.30:
+                    self.set_state("ABERTURA_ARCO")
+                    self.set_flags(self.HALF_PI, 0.0)
+                    twist.linear.x = 0.50
+                    twist.angular.z = 2.4
+                    self.pub_vel.publish(twist)
+                    return
+                else:
+                    self.opening_done = True
+
+            elif self.strategy == "emboscada":
+                # 0.00-0.48s: recua devagar para atrair o rival; 0.48-1.35s: espera com as 2 bandeiras abertas
+                if match_dt < 0.48:
+                    self.set_state("EMBOSCADA_RECUO")
+                    self.set_flags(self.HALF_PI, self.HALF_PI)
+                    twist.linear.x = -0.28
+                    self.pub_vel.publish(twist)
+                    return
+                elif match_dt < 1.35 and min(fl_d, fc_d, fr_d) >= 0.42:
+                    self.set_state("EMBOSCADA_ESPERA")
+                    self.set_flags(self.HALF_PI, self.HALF_PI)
+                    self.pub_vel.publish(Twist())
+                    return
+                else:
+                    self.opening_done = True
+
+        # =====================================================================
+        # PRIORIDADE 2: Deteccao de Oponente, Gatilhos Taticos e Ataque
+        # =====================================================================
         see_fc = fc_d < self.detect_range
         see_fl = fl_d < self.detect_range
         see_fr = fr_d < self.detect_range
         see_sl = sl_d < self.detect_range
         see_sr = sr_d < self.detect_range
 
+        # Gatilho especial MATADOR: oponente carregando de frente a curta distancia (< 0.34m)
+        if (
+            self.strategy == "matador"
+            and (fc_d < 0.34 or fl_d < 0.34)
+            and (now - self.last_dodge_time).to_sec() > 2.6
+        ):
+            self.last_dodge_time = now
+            self.last_seen_dir = 0.0
+            self.set_state("MATADOR_ESQUIVA")
+            twist.linear.x = -0.40
+            twist.angular.z = 4.6
+            self.pub_vel.publish(twist)
+            return
+
         if see_fc:
+            # WoodPecker aproxima em pulsos ate chegar perto (< 0.42m), depois da o bote continuo!
+            if self.strategy == "woodpecker" and fc_d > 0.42:
+                cycle = match_dt % 0.38
+                if cycle < 0.22:
+                    self.set_state("FINTA_PULSO")
+                    self.set_flags(self.HALF_PI, self.HALF_PI)
+                    twist.linear.x = 0.38
+                else:
+                    self.set_state("FINTA_PAUSA")
+                    self.set_flags(0.0, 0.0)
+                    twist.linear.x = 0.0
+                self.pub_vel.publish(twist)
+                return
+
+            # Alvo travado no sensor central -> recolhe bandeiras p/ impacto limpo e ATACA COM TUDO!
             self.set_state("ATACAR")
+            self.set_flags(0.0, 0.0)
             self.last_seen_dir = 0.0
             twist.linear.x = self.v_attack
             if see_fl and not see_fr:
@@ -243,9 +374,59 @@ class SumoControllerV1:
             return
         self.last_seen_dir = 0.0
 
-        # 3) Busca lenta pelo ringue
-        self.set_state("BUSCA")
-        twist.linear.x = self.v_search
+        # =====================================================================
+        # PRIORIDADE 3: Busca Especifica de Cada Estrategia
+        # =====================================================================
+        if self.strategy == "tornado":
+            # Radar 360 no centro do ringue com as 2 bandeiras estendidas (25cm de largura optica)
+            self.set_state("BUSCA_TORNADO")
+            self.set_flags(self.HALF_PI, self.HALF_PI)
+            twist.linear.x = 0.05
+            twist.angular.z = 3.8
+
+        elif self.strategy == "arco_flanco":
+            # Varredura curva contínua com bandeira interna estendida
+            self.set_state("BUSCA_ARCO")
+            self.set_flags(self.HALF_PI, 0.0)
+            twist.linear.x = 0.30
+            twist.angular.z = 1.15
+
+        elif self.strategy == "matador":
+            # Avanco lento provocativo exibindo apenas a capa esquerda (90 deg)
+            self.set_state("BUSCA_MATADOR")
+            self.set_flags(self.HALF_PI, 0.0)
+            twist.linear.x = 0.13
+            twist.angular.z = -0.25
+
+        elif self.strategy == "woodpecker":
+            # Pica-pau: pulsos curtos de 220ms andando + 160ms parado lendo sensores e batendo bandeiras
+            cycle = match_dt % 0.38
+            if cycle < 0.22:
+                self.set_state("BUSCA_PULSO")
+                self.set_flags(self.HALF_PI, self.HALF_PI)
+                twist.linear.x = 0.34
+                # Leve zigue-zague alternado a cada pulso
+                pulse_idx = int(match_dt / 0.38)
+                twist.angular.z = 0.8 if (pulse_idx % 2 == 0) else -0.8
+            else:
+                self.set_state("BUSCA_PAUSA")
+                self.set_flags(0.0, 0.0)
+                twist.linear.x = 0.0
+                twist.angular.z = 0.0
+
+        elif self.strategy == "emboscada":
+            # Apos a espera inicial, patrulha cautelosa com bandeiras abertas
+            self.set_state("BUSCA_CAUTELOSA")
+            self.set_flags(self.HALF_PI, self.HALF_PI)
+            twist.linear.x = 0.18
+            twist.angular.z = 0.45
+
+        else:  # padrao (Modo 1 original)
+            self.set_state("BUSCA")
+            self.set_flags(0.0, 0.0)
+            twist.linear.x = self.v_search
+            twist.angular.z = 0.0
+
         self.pub_vel.publish(twist)
 
     def stop(self):
@@ -262,7 +443,7 @@ def main():
         settings = termios.tcgetattr(sys.stdin)
         tty.setcbreak(sys.stdin.fileno())
         print(STANDALONE_HELP)
-        print(f"[{ctrl.ns}] Estado inicial: {ctrl.state}")
+        print(f"[{ctrl.ns}] Estado: {ctrl.state} | Estrategia: {ctrl.strategy}")
 
     rate = rospy.Rate(50)
     try:
@@ -272,9 +453,14 @@ def main():
                 if k == "s":
                     ctrl.set_active(not ctrl.active)
                     print(f"[{ctrl.ns}] {'ATIVADO' if ctrl.active else 'PAUSADO'}")
+                elif k == "e":
+                    ctrl.set_strategy_name("next")
+                    print(f"[{ctrl.ns}] Estrategia alterada para: {ctrl.strategy.upper()}")
                 elif k == "b":
-                    ctrl.toggle_flags()
-                    print(f"[{ctrl.ns}] Bandeiras: {'ABERTAS (90°)' if ctrl.flags_down else 'LEVANTADAS (0°)'}")
+                    down = ctrl.flag_targets[0] < 0.5
+                    angle = math.pi / 2.0 if down else 0.0
+                    ctrl.set_flags(angle, angle, force=True)
+                    print(f"[{ctrl.ns}] Bandeiras: {'ABERTAS (90°)' if down else 'LEVANTADAS (0°)'}")
                 elif k in ("q", "\x03"):
                     break
             ctrl.step()

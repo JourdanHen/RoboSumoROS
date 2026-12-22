@@ -9,6 +9,9 @@
   <arg name="mapa"       default="treinos"/>
   <!-- ringue inicial: 4 = Ø 154 cm (Pista Grande) | 1 = Ø 77 cm (Oficial Mini-Sumo) -->
   <arg name="ringue"     default="4"/>
+  <!-- Estrategia individual de cada robo: padrao | tornado | arco_flanco | matador | woodpecker | emboscada -->
+  <arg name="est1"       default="matador"/>
+  <arg name="est2"       default="padrao"/>
   <!-- auto_start:=true faz os dois comecarem a lutar sozinhos assim que o Gazebo abre -->
   <arg name="auto_start" default="false"/>
 
@@ -68,15 +71,17 @@
   <node name="limpa_caixa_duelo" pkg="rosservice" type="rosservice"
         args="call --wait /gazebo/set_model_state '{model_state: {model_name: alvo_dojo_$(arg ringue), pose: {position: {x: -8.0, y: 0.0, z: 0.05}, orientation: {w: 1.0}}}}'"/>
 
-  <!-- 5) Controladores dos DOIS robos ja iniciados (aguardando 's' no sumo_arena.py ou auto_start:=true) -->
+  <!-- 5) Controladores dos DOIS robos com suas respectivas estrategias -->
   <node name="controller_sumo1" pkg="robo_sumo" type="sumo_controller_v1.py" output="screen">
     <param name="robot_ns"         value="sumo1"/>
+    <param name="strategy"         value="$(arg est1)"/>
     <param name="auto_start"       value="$(arg auto_start)"/>
     <param name="interactive_keys" value="false"/>
   </node>
 
   <node name="controller_sumo2" pkg="robo_sumo" type="sumo_controller_v1.py" output="screen">
     <param name="robot_ns"         value="sumo2"/>
+    <param name="strategy"         value="$(arg est2)"/>
     <param name="auto_start"       value="$(arg auto_start)"/>
     <param name="interactive_keys" value="false"/>
   </node>

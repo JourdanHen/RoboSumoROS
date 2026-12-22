@@ -6,6 +6,8 @@
   <arg name="mapa"           default="treinos"/>
   <arg name="spawn_oponente" default="false"/>
   <arg name="controlador_v1" default="false"/>
+  <!-- Estrategia do sumo1 quando controlador_v1:=true -->
+  <arg name="est1"           default="padrao"/>
 
   <!-- Selecao do arquivo .world -->
   <arg name="world_file" value="$(find robo_sumo)/worlds/arena_treinos.world" if="$(eval arg('mapa') == 'treinos')"/>
@@ -40,7 +42,9 @@
     </include>
   </group>
 
-  <!-- 4) Opcional: ja inicia o Controlador Convencional Modo 1 junto com o Gazebo -->
+  <!-- 4) Opcional: ja inicia o Controlador Convencional junto com o Gazebo -->
   <node if="$(arg controlador_v1)" name="sumo_controller_v1" pkg="robo_sumo"
-        type="sumo_controller_v1.py" output="screen"/>
+        type="sumo_controller_v1.py" output="screen">
+    <param name="strategy" value="$(arg est1)"/>
+  </node>
 </launch>

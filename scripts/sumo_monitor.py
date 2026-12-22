@@ -17,15 +17,20 @@ RINGS = {
 class RobotTelemetry:
     def __init__(self, ns: str):
         self.ns = ns
+        self.strategy = "padrao"
         self.state = "---"
         self.opp = [0.80] * 5
         self.border = [0] * 4
         self.flags_deg = (0.0, 0.0)
 
+        rospy.Subscriber(f"/{ns}/active_strategy", String, self.strat_cb, queue_size=1)
         rospy.Subscriber(f"/{ns}/controller_state", String, self.state_cb, queue_size=1)
         rospy.Subscriber(f"/{ns}/opponent_sensors", Float32MultiArray, self.opp_cb, queue_size=1)
         rospy.Subscriber(f"/{ns}/border_sensors", Int32MultiArray, self.brd_cb, queue_size=1)
         rospy.Subscriber(f"/{ns}/joint_states", JointState, self.joint_cb, queue_size=1)
+
+    def strat_cb(self, msg: String):
+        self.strategy = msg.data
 
     def state_cb(self, msg: String):
         self.state = msg.data
@@ -109,8 +114,10 @@ class SumoMonitor:
                 f"{lbl}:{val:.2f}m"
                 for lbl, val in zip(("FL", "FC", "FR", "SL", "SR"), t.opp)
             )
-            lines.append(f"[{bot_name.upper()}] Estado: {t.state:15s} | Pos: ({x:+.2f}, {y:+.2f}) r={dist_c:.3f}m -> {ring_tag}")
-            lines.append(f"   Oponente : {opp_s}")
+            lines.append(
+                f"[{bot_name.upper()} | Estrategia: {t.strategy.upper():11s}] Estado: {t.state:16s} | r={dist_c:.3f}m -> {ring_tag}"
+            )
+            lines.append(f"   Posicao  : ({x:+.2f}, {y:+.2f})  |  Oponente: {opp_s}")
             lines.append(f"   Borda    : FL={t.border[0]} FR={t.border[1]} RL={t.border[2]} RR={t.border[3]}  |  Bandeiras: Esq={t.flags_deg[0]:4.0f}° Dir={t.flags_deg[1]:4.0f}°")
             lines.append("----------------------------------------------------------------------")
 

@@ -72,20 +72,22 @@ Prepara uma partida **1v1 entre dois robôs (`sumo1` vs `sumo2`)**.
 | Argumento | Padrão | Opções | O que faz / O que ativa |
 |-----------|--------|--------|-------------------------|
 | `ringue` | `4` | `1`, `2`, `3`, `4` | Escolhe em qual ringue os 2 robôs nascem: `4` = **Pista Grande (`Ø 154 cm`)**, `3` = Intermediário (`Ø 105 cm`), `1` = Oficial Mini-Sumô (`Ø 77 cm`), `2` = Compacto (`Ø 55 cm`). |
+| `est1` | `matador` | `padrao`, `tornado`, `arco_flanco`, `matador`, `woodpecker`, `emboscada` | Define a estratégia inicial de combate do **`sumo1`** (detalhes em [`ESTRATEGIAS.md`](ESTRATEGIAS.md)). |
+| `est2` | `padrao` | `padrao`, `tornado`, `arco_flanco`, `matador`, `woodpecker`, `emboscada` | Define a estratégia inicial de combate do **`sumo2`**. |
 | `auto_start` | `false` | `true` / `false` | `false`: os dois robôs nascem **PARADOS** aguardando o comando `s` no `sumo_arena.py`. `true`: os dois robôs já ligam automaticamente juntos assim que nascem. |
 | `mapa` | `treinos` | `treinos`, `pista`, `dojo` | Seleciona o arquivo `.world` carregado no Gazebo. |
 | `gui` | `true` | `true` / `false` | `false` roda o Gazebo em modo *headless* (sem janela 3D, ideal para treino rápido de IA). |
 
 **Exemplos prontos:**
 ```bash
-# Duelo 2 robôs na pista grande (Ø 154 cm), esperando 's' no sumo_arena.py:
+# Duelo 2 robôs na pista grande (sumo1=matador vs sumo2=padrao), esperando 's' no sumo_arena.py:
 roslaunch robo_sumo duelo.launch
 
-# Duelo 2 robôs na pista grande já começando a lutar automaticamente em 1 comando:
-roslaunch robo_sumo duelo.launch auto_start:=true
+# Duelo escolhendo estratégias específicas (arco_flanco vs tornado) já começando direto:
+roslaunch robo_sumo duelo.launch est1:=arco_flanco est2:=tornado auto_start:=true
 
-# Duelo 2 robôs no ringue oficial Mini-Sumô (Ø 77 cm):
-roslaunch robo_sumo duelo.launch ringue:=1
+# Duelo no ringue oficial Mini-Sumô (Ø 77 cm) com woodpecker vs emboscada:
+roslaunch robo_sumo duelo.launch ringue:=1 est1:=woodpecker est2:=emboscada
 ```
 
 ---
@@ -133,7 +135,9 @@ roslaunch robo_sumo gazebo.launch mapa:=pista
 | **`s`** | **LARGADA SIMULTÂNEA IMEDIATA:** Ativa `sumo1` e `sumo2` ao mesmo tempo. |
 | **`c`** | **CONTAGEM OFICIAL (5 segundos):** Pausa, conta `5..4..3..2..1` e ativa os dois robôs juntos. |
 | **`p`** | **PAUSAR:** Para imediatamente as rodas dos dois robôs (`PARADO`). |
-| **`r`** | **RESETAR ROUND:** Para os robôs e reposiciona os 2 robôs frente a frente (ou o robô + caixa de `500 g`) no ringue atual. |
+| **`r`** | **RESETAR ROUND:** Para os robôs, ergue as bandeiras para `0°` e reposiciona os 2 robôs frente a frente (ou o robô + caixa de `500 g`) no ringue atual. |
+| **`e`** | **TROCAR ESTRATÉGIA DO `SUMO1`:** Alterna ao vivo entre `padrao` → `tornado` → `arco_flanco` → `matador` → `woodpecker` → `emboscada`. |
+| **`t`** | **TROCAR ESTRATÉGIA DO `SUMO2`:** Alterna ao vivo entre `padrao` → `tornado` → `arco_flanco` → `matador` → `woodpecker` → `emboscada`. |
 | **`1`** | Muda a luta/treino para o **Ringue 1 (`Ø 77 cm` — Oficial Mini-Sumô)** e reposiciona os modelos. |
 | **`2`** | Muda a luta/treino para o **Ringue 2 (`Ø 55 cm` — Compacto)** e reposiciona os modelos. |
 | **`3`** | Muda a luta/treino para o **Ringue 3 (`Ø 105 cm` — Intermediário)** e reposiciona os modelos. |
@@ -154,6 +158,10 @@ rostopic pub -1 /sumo_arena/command std_msgs/String "data: 'start'"
 
 # Pausar os DOIS robôs ao mesmo tempo:
 rostopic pub -1 /sumo_arena/command std_msgs/String "data: 'pause'"
+
+# Definir diretamente a estratégia de combate de cada robô:
+rostopic pub -1 /sumo1/set_strategy std_msgs/String "data: 'matador'"
+rostopic pub -1 /sumo2/set_strategy std_msgs/String "data: 'arco_flanco'"
 
 # Baixar apenas a bandeira esquerda do sumo1 para 90 graus (1.5708 rad):
 rostopic pub -1 /sumo1/flags/left std_msgs/Float64 "data: 1.5708"

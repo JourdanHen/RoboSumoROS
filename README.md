@@ -4,7 +4,9 @@ Plataforma de simulação física no **ROS 1 Noetic** e **Gazebo Classic 11** pa
 
 > Projeto irmão de [`SeguidorDeLinhaROS`](https://github.com/JourdanHen/SeguidorDeLinhaROS), expandindo a modelagem física e o comparativo entre controle clássico e aprendizado de máquina para um cenário **multiagente competitivo e adversário**.
 >
-> 📄 **Referência rápida de todos os comandos do terminal:** consulte [**`COMANDOS.md`**](COMANDOS.md).
+> 📄 **Guias rápidos do repositório:**
+> - [**`COMANDOS.md`**](COMANDOS.md) — Todos os comandos de terminal, argumentos e atalhos.
+> - [**`ESTRATEGIAS.md`**](ESTRATEGIAS.md) — Documentação das **6 estratégias de combate e uso tático das bandeiras** (`padrao`, `tornado`, `arco_flanco`, `matador`, `woodpecker`, `emboscada`).
 
 ---
 
@@ -124,7 +126,7 @@ rosrun robo_sumo sumo_monitor.py
 
 - [x] **Fase 1 (v0.1 — Fundação & Spawn):** Modelagem física 100% primitiva do Mini-Sumô `500 g` (rampa + 2 rodas + 2 bandeiras independentes iniciando erguidas), 5 sensores de distância + 4 sensores de borda, mundos otimizados e suporte nativo multi-robô (`/sumo1`, `/sumo2`).
 - [x] **Fase 2.1 (v0.2 — Arena Multi-Ringues & Controlador Convencional Modo 1):** Mapa preto `arena_treinos.world` com 4 Dojôs de diâmetros distintos (`Ø 55`, `77`, `105` e `154 cm`) + alvos dinâmicos de `500 g` (`10×10×10 cm`), e controlador Modo 1 (`sumo_controller_v1.py`: busca lenta, evasão de borda com giro de `150°`, alinhamento no sensor central e ataque em potência máxima).
-- [ ] **Fase 2.2 (Nó Árbitro & Modos Táticos Avançados):** Contagem automática de vitória/derrota no duelo 1v1, estratégias com abertura tática de bandeiras e modos adicionais do controlador convencional.
+- [x] **Fase 2.2 (v0.4 — 6 Estratégias Competitivas & Seletor por Robô):** Implementação e documentação ([`ESTRATEGIAS.md`](ESTRATEGIAS.md)) das táticas `padrao`, `tornado`, `arco_flanco`, `matador` (toureiro com finta de bandeira assimétrica), `woodpecker` (pica-pau) e `emboscada`, configuráveis individualmente para `sumo1` e `sumo2` via `roslaunch` (`est1`/`est2`), teclado (`e`/`t` no `sumo_arena.py`) ou tópico ROS.
 - [ ] **Fase 3 (Controlador de Machine Learning):** Ambiente `gymnasium.Env` (`rl/`), treinamento acelerado via RL (**PPO** / *Self-Play*) e avaliação comparativa em lutas diretas **Controlador Convencional vs. Controlador ML**.
 
 ---
