@@ -1,13 +1,16 @@
 <launch>
-  <!-- Argumentos gerais da simulacao -->
+  <!-- Argumentos principais -->
   <arg name="gui"            default="true"/>
   <arg name="paused"         default="false"/>
-  <arg name="arena_limpa"    default="false"/>
+  <!-- mapa: 'treinos' (4 circulos + 4 caixas 500g), 'pista' (pista antiga + dojo), 'dojo' (1 dojo limpo) -->
+  <arg name="mapa"           default="treinos"/>
   <arg name="spawn_oponente" default="false"/>
+  <arg name="controlador_v1" default="false"/>
 
-  <!-- Escolha do mundo: pista completa com Dojo (default) ou apenas Dojo ultra-leve p/ RL -->
-  <arg name="world_file" value="$(find robo_sumo)/worlds/dojo_sumo.world"  if="$(arg arena_limpa)"/>
-  <arg name="world_file" value="$(find robo_sumo)/worlds/pista_sumo.world" unless="$(arg arena_limpa)"/>
+  <!-- Selecao do arquivo .world -->
+  <arg name="world_file" value="$(find robo_sumo)/worlds/arena_treinos.world" if="$(eval arg('mapa') == 'treinos')"/>
+  <arg name="world_file" value="$(find robo_sumo)/worlds/pista_sumo.world"    if="$(eval arg('mapa') == 'pista')"/>
+  <arg name="world_file" value="$(find robo_sumo)/worlds/dojo_sumo.world"     if="$(eval arg('mapa') == 'dojo')"/>
 
   <!-- 1) Inicia Gazebo -->
   <include file="$(find gazebo_ros)/launch/empty_world.launch">
@@ -17,23 +20,27 @@
     <arg name="gui"          value="$(arg gui)"/>
   </include>
 
-  <!-- 2) Spawn do Robo Principal (sumo1) atras da linha Shikiri esquerda -->
+  <!-- 2) Spawn do Robo Principal (sumo1) no Ringue 1 (0, 0) -->
   <include file="$(find robo_sumo)/launch/spawn_sumo.launch">
     <arg name="robot_ns" value="sumo1"/>
-    <arg name="x"        value="-0.12"/>
+    <arg name="x"        value="-0.14"/>
     <arg name="y"        value="0.0"/>
     <arg name="z"        value="0.005"/>
     <arg name="yaw"      value="0.0"/>
   </include>
 
-  <!-- 3) Spawn opcional do segundo robo oponente (sumo2) frente a frente (spawn_oponente:=true) -->
+  <!-- 3) Spawn opcional de um segundo robo (sumo2) frente a frente -->
   <group if="$(arg spawn_oponente)">
     <include file="$(find robo_sumo)/launch/spawn_sumo.launch">
       <arg name="robot_ns" value="sumo2"/>
-      <arg name="x"        value="0.12"/>
+      <arg name="x"        value="0.14"/>
       <arg name="y"        value="0.0"/>
       <arg name="z"        value="0.005"/>
       <arg name="yaw"      value="3.14159265"/>
     </include>
   </group>
+
+  <!-- 4) Opcional: ja inicia o Controlador Convencional Modo 1 junto com o Gazebo -->
+  <node if="$(arg controlador_v1)" name="sumo_controller_v1" pkg="robo_sumo"
+        type="sumo_controller_v1.py" output="screen"/>
 </launch>

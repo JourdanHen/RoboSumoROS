@@ -56,7 +56,7 @@ class SumoSensorProcessor:
                 queue_size=1,
             )
 
-        rospy.Timer(rospy.Duration(1.0 / 40.0), self.publish_state)
+        rospy.Timer(rospy.Duration(1.0 / 60.0), self.publish_state)
 
     def range_cb(self, msg: Range, idx: int):
         val = msg.range

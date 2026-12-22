@@ -210,8 +210,8 @@
       <surface>
         <friction>
           <ode>
-            <slip1>0.05</slip1>
-            <slip2>0.05</slip2>
+            <slip1>0.01</slip1>
+            <slip2>0.01</slip2>
           </ode>
         </friction>
       </surface>
@@ -396,7 +396,7 @@
     <gazebo reference="${name}_link">
       <material>Gazebo/Red</material>
       <sensor type="camera" name="${name}_cam">
-        <update_rate>30</update_rate>
+        <update_rate>60</update_rate>
         <camera>
           <horizontal_fov>0.5</horizontal_fov>
           <image>

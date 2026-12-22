@@ -43,10 +43,15 @@ No motor físico *single-thread* ODE (`1.000 Hz`) do Gazebo Classic 11, malhas S
 
 ## 3. Arena (Dojô) e Mundos de Simulação
 
-O Dojô segue o padrão oficial de Mini-Sumô (**diâmetro externo `77,0 cm`**, interior preto, borda branca *Tawara* de `2,5 cm` e duas linhas centrais *Shikiri* marrons de `10,0 × 1,0 cm` separadas por `10,0 cm`), sempre centrado em `(0, 0)`:
+O projeto disponibiliza três mundos otimizados selecionáveis via `mapa:=treinos|pista|dojo`:
 
-- [`worlds/pista_sumo.world`](worlds/pista_sumo.world) *(padrão)*: Reaproveita o mapa completo da pista CoRA (`models/pista_model`) com o Dojô plano oficial posicionado em `(0, 0)`.
-- [`worlds/dojo_sumo.world`](worlds/dojo_sumo.world) *(`arena_limpa:=true`)*: Mundo ultra-leve contendo apenas o Dojô analítico sem a textura `10000×10000 px` (`~400 MB` de VRAM), dedicado a lutas rápidas e treinamento intensivo de IA.
+- [`worlds/arena_treinos.world`](worlds/arena_treinos.world) *(padrão — `mapa:=treinos`)*: Mapa 100% preto ultra-leve contendo **4 ringues (Dojôs) de diâmetros diferentes**, cada um equipado com uma **caixa dinâmica de `500 g` (`10 × 10 × 10 cm`)** em uma posição tática distinta para validar busca, giro de borda e impacto:
+  - **Ringue 1 (`Ø 77 cm` — Oficial Mini-Sumô)** em `(0.0, 0.0)` — Caixa laranja na diagonal frontal-esquerda.
+  - **Ringue 2 (`Ø 55 cm` — Compacto)** em `(0.0, 2.20)` — Caixa amarela levemente desalinhada à frente.
+  - **Ringue 3 (`Ø 105 cm` — Intermediário)** em `(0.0, -2.30)` — Caixa vermelha a `90°` na lateral direita.
+  - **Ringue 4 (`Ø 154 cm` — Grande / 3kg)** em `(2.60, 0.0)` — Caixa roxa atrás na diagonal (força busca + giro de `150°` na borda).
+- [`worlds/pista_sumo.world`](worlds/pista_sumo.world) *(`mapa:=pista`)*: Reaproveita o mapa completo da pista CoRA (`models/pista_model`) com o Dojô plano oficial `Ø 77 cm` e caixa de `500 g` em `(0, 0)`.
+- [`worlds/dojo_sumo.world`](worlds/dojo_sumo.world) *(`mapa:=dojo`)*: Mundo contendo apenas o Dojô oficial `Ø 77 cm` sem a textura `10000×10000 px` (`~400 MB` VRAM), dedicado a lutas rápidas e treinamento intensivo de IA.
 
 ---
 
@@ -84,30 +89,36 @@ cd ~/catkin_ws && catkin_make
 source ~/catkin_ws/devel/setup.bash
 ```
 
-### Execução (v0.1 — Spawn, Teleoperação, Bandeiras e Sensores)
+### Execução (Controlador Convencional Modo 1 + Multi-Ringues)
 
-1. **Subir o Gazebo com o robô `sumo1` no Dojô (na pista completa):**
+1. **Subir o Gazebo no mapa de treinos com os 4 círculos e caixas de `500 g`:**
    ```bash
    roslaunch robo_sumo gazebo.launch
    ```
-   *(Opções extras: `arena_limpa:=true` usa o mundo leve sem textura PNG; `spawn_oponente:=true` já instancia também o `sumo2` frente a frente no ringue; `gui:=false` roda headless).*
+   *(Opções: `mapa:=pista` usa a pista antiga + Dojô; `mapa:=dojo` abre apenas o Dojô único; `controlador_v1:=true` já sobe o controlador automaticamente; `spawn_oponente:=true` instancia o `sumo2`).*
 
-2. **Testar movimentação, abertura das bandeiras e leitura dos sensores via teclado:**
+2. **Rodar o Controlador Convencional — Modo 1 (Busca lenta + Giro `150°` na borda + Alinhamento central + Ataque máximo):**
+   ```bash
+   rosrun robo_sumo sumo_controller_v1.py
+   ```
+   - `1` / `2` / `3` / `4`: teleporta o robô e reseta a caixa de `500 g` entre os **4 ringues** (`Ø 77 cm`, `Ø 55 cm`, `Ø 105 cm` e `Ø 154 cm`).
+   - `R`: reseta o robô e a caixa de `500 g` do ringue atual.
+   - `B`: alterna abertura das bandeiras (`0°` ↔ `90°`).
+   - `P` / `Q`: pausa/retoma ou encerra.
+
+3. **Ou testar manualmente via teclado (`sumo_teleop_test.py`):**
    ```bash
    rosrun robo_sumo sumo_teleop_test.py
    ```
-   - `W` / `S` / `A` / `D` / `X`: frente, ré, giro esquerda/direita e parada.
-   - `1` / `2` / `ESPAÇO`: levanta (`0°`) ou abaixa (`90°`) a bandeira esquerda, direita ou ambas.
-   - `P`: imprime no terminal as leituras em tempo real dos **5 sensores de oponente** e **4 sensores de borda**.
 
 ---
 
 ## 6. Roadmap de Desenvolvimento
 
-- [x] **Fase 1 (v0.1 — Fundação & Spawn):** Modelagem física 100% primitiva do Mini-Sumô `500 g` (rampa + 2 rodas + 2 bandeiras independentes iniciando erguidas), 5 sensores de distância + 4 sensores de borda, mundos `pista_sumo.world` e `dojo_sumo.world`, suporte nativo multi-robô (`/sumo1`, `/sumo2`) e teleoperação de validação.
-- [ ] **Fase 2 (Arena de Duelo & Nó Árbitro):** Spawn automatizado de 2 robôs atrás das linhas *Shikiri*, temporizador de largada, detecção automática de saída do Dojô (vitória/derrota) e serviço de *reset* instantâneo de round.
-- [ ] **Fase 3 (Controlador Convencional):** Máquina de estados finitos (FSM) competitiva com abertura tática das bandeiras, busca ativa, perseguição PD e evasão de borda.
-- [ ] **Fase 4 (Controlador de Machine Learning):** Ambiente `gymnasium.Env` (`rl/`), treinamento acelerado via RL (**PPO** / *Self-Play*) e avaliação comparativa em lutas diretas **Controlador Convencional vs. Controlador ML**.
+- [x] **Fase 1 (v0.1 — Fundação & Spawn):** Modelagem física 100% primitiva do Mini-Sumô `500 g` (rampa + 2 rodas + 2 bandeiras independentes iniciando erguidas), 5 sensores de distância + 4 sensores de borda, mundos otimizados e suporte nativo multi-robô (`/sumo1`, `/sumo2`).
+- [x] **Fase 2.1 (v0.2 — Arena Multi-Ringues & Controlador Convencional Modo 1):** Mapa preto `arena_treinos.world` com 4 Dojôs de diâmetros distintos (`Ø 55`, `77`, `105` e `154 cm`) + alvos dinâmicos de `500 g` (`10×10×10 cm`), e controlador Modo 1 (`sumo_controller_v1.py`: busca lenta, evasão de borda com giro de `150°`, alinhamento no sensor central e ataque em potência máxima).
+- [ ] **Fase 2.2 (Nó Árbitro & Modos Táticos Avançados):** Contagem automática de vitória/derrota no duelo 1v1, estratégias com abertura tática de bandeiras e modos adicionais do controlador convencional.
+- [ ] **Fase 3 (Controlador de Machine Learning):** Ambiente `gymnasium.Env` (`rl/`), treinamento acelerado via RL (**PPO** / *Self-Play*) e avaliação comparativa em lutas diretas **Controlador Convencional vs. Controlador ML**.
 
 ---
 

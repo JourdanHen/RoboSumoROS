@@ -6,12 +6,12 @@ joint_state_controller:
 roda_esquerda_controller:
   type: velocity_controllers/JointVelocityController
   joint: joint_roda_esquerda
-  pid: {p: 2.0, i: 0.01, d: 0.05}
+  pid: {p: 6.0, i: 0.01, d: 0.05}
 
 roda_direita_controller:
   type: velocity_controllers/JointVelocityController
   joint: joint_roda_direita
-  pid: {p: 2.0, i: 0.01, d: 0.05}
+  pid: {p: 6.0, i: 0.01, d: 0.05}
 
 # Servos independentes das bandeiras (0.0 rad = erguida p/ cima; 1.5708 rad = aberta 90 graus)
 bandeira_esquerda_controller:
