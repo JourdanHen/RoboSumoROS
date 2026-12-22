@@ -29,14 +29,6 @@ Outros:
 """
 
 
-def get_key(settings, timeout=0.1):
-    tty.setraw(sys.stdin.fileno())
-    rlist, _, _ = select.select([sys.stdin], [], [], timeout)
-    key = sys.stdin.read(1) if rlist else ""
-    termios.tcsetattr(sys.stdin, termios.TCSADRAIN, settings)
-    return key
-
-
 def main():
     rospy.init_node("sumo_teleop_test")
     ns = rospy.get_param("~robot_ns", "sumo1").strip("/")
@@ -58,6 +50,7 @@ def main():
     rospy.Subscriber(f"/{ns}/border_sensors", Int32MultiArray, brd_cb, queue_size=1)
 
     settings = termios.tcgetattr(sys.stdin)
+    tty.setcbreak(sys.stdin.fileno())
     flag_l_down = False
     flag_r_down = False
     lin_speed = 0.45
@@ -66,12 +59,13 @@ def main():
     print(HELP)
     print(f"Controlando namespace: /{ns}")
 
+    rate = rospy.Rate(30)
     try:
         while not rospy.is_shutdown():
-            key = get_key(settings)
-            if not key:
+            if not select.select([sys.stdin], [], [], 0.0)[0]:
+                rate.sleep()
                 continue
-            key = key.lower()
+            key = sys.stdin.read(1).lower()
             twist = Twist()
 
             if key == "w":

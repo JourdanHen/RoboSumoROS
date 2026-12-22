@@ -1,0 +1,83 @@
+<launch>
+  <!-- =======================================================================
+       DUELO DE 2 ROBOS (sumo1 vs sumo2)
+       Por padrao nasce no Ringue 4 Grande (Ø 154 cm, centro x=2.60, y=0.0)
+       com os DOIS controladores carregados e PARADOS esperando o comando de
+       largada simultanea (ou ligando juntos direto se auto_start:=true).
+       ======================================================================= -->
+  <arg name="gui"        default="true"/>
+  <arg name="mapa"       default="treinos"/>
+  <!-- ringue inicial: 4 = Ø 154 cm (Pista Grande) | 1 = Ø 77 cm (Oficial Mini-Sumo) -->
+  <arg name="ringue"     default="4"/>
+  <!-- auto_start:=true faz os dois comecarem a lutar sozinhos assim que o Gazebo abre -->
+  <arg name="auto_start" default="false"/>
+
+  <!-- Coordenadas de largada conforme o ringue escolhido -->
+  <arg name="s1_x" value="2.34"  if="$(eval str(arg('ringue')) == '4')"/>
+  <arg name="s1_y" value="0.00"  if="$(eval str(arg('ringue')) == '4')"/>
+  <arg name="s2_x" value="2.86"  if="$(eval str(arg('ringue')) == '4')"/>
+  <arg name="s2_y" value="0.00"  if="$(eval str(arg('ringue')) == '4')"/>
+
+  <arg name="s1_x" value="-0.14" if="$(eval str(arg('ringue')) == '1')"/>
+  <arg name="s1_y" value="0.00"  if="$(eval str(arg('ringue')) == '1')"/>
+  <arg name="s2_x" value="0.14"  if="$(eval str(arg('ringue')) == '1')"/>
+  <arg name="s2_y" value="0.00"  if="$(eval str(arg('ringue')) == '1')"/>
+
+  <arg name="s1_x" value="-0.10" if="$(eval str(arg('ringue')) == '2')"/>
+  <arg name="s1_y" value="2.20"  if="$(eval str(arg('ringue')) == '2')"/>
+  <arg name="s2_x" value="0.10"  if="$(eval str(arg('ringue')) == '2')"/>
+  <arg name="s2_y" value="2.20"  if="$(eval str(arg('ringue')) == '2')"/>
+
+  <arg name="s1_x" value="-0.18" if="$(eval str(arg('ringue')) == '3')"/>
+  <arg name="s1_y" value="-2.30" if="$(eval str(arg('ringue')) == '3')"/>
+  <arg name="s2_x" value="0.18"  if="$(eval str(arg('ringue')) == '3')"/>
+  <arg name="s2_y" value="-2.30" if="$(eval str(arg('ringue')) == '3')"/>
+
+  <!-- Selecao do mundo -->
+  <arg name="world_file" value="$(find robo_sumo)/worlds/arena_treinos.world" if="$(eval arg('mapa') == 'treinos')"/>
+  <arg name="world_file" value="$(find robo_sumo)/worlds/pista_sumo.world"    if="$(eval arg('mapa') == 'pista')"/>
+  <arg name="world_file" value="$(find robo_sumo)/worlds/dojo_sumo.world"     if="$(eval arg('mapa') == 'dojo')"/>
+
+  <!-- 1) Inicia Gazebo -->
+  <include file="$(find gazebo_ros)/launch/empty_world.launch">
+    <arg name="world_name"   value="$(arg world_file)"/>
+    <arg name="paused"       value="false"/>
+    <arg name="use_sim_time" value="true"/>
+    <arg name="gui"          value="$(arg gui)"/>
+  </include>
+
+  <!-- 2) Spawn do Robo 1 (sumo1) -->
+  <include file="$(find robo_sumo)/launch/spawn_sumo.launch">
+    <arg name="robot_ns" value="sumo1"/>
+    <arg name="x"        value="$(arg s1_x)"/>
+    <arg name="y"        value="$(arg s1_y)"/>
+    <arg name="z"        value="0.005"/>
+    <arg name="yaw"      value="0.0"/>
+  </include>
+
+  <!-- 3) Spawn do Robo 2 (sumo2) virado de frente para o sumo1 -->
+  <include file="$(find robo_sumo)/launch/spawn_sumo.launch">
+    <arg name="robot_ns" value="sumo2"/>
+    <arg name="x"        value="$(arg s2_x)"/>
+    <arg name="y"        value="$(arg s2_y)"/>
+    <arg name="z"        value="0.005"/>
+    <arg name="yaw"      value="3.14159265"/>
+  </include>
+
+  <!-- 4) Retira a caixa de treino do ringue de duelo para deixar a arena limpa p/ 1v1 -->
+  <node name="limpa_caixa_duelo" pkg="rosservice" type="rosservice"
+        args="call --wait /gazebo/set_model_state '{model_state: {model_name: alvo_dojo_$(arg ringue), pose: {position: {x: -8.0, y: 0.0, z: 0.05}, orientation: {w: 1.0}}}}'"/>
+
+  <!-- 5) Controladores dos DOIS robos ja iniciados (aguardando 's' no sumo_arena.py ou auto_start:=true) -->
+  <node name="controller_sumo1" pkg="robo_sumo" type="sumo_controller_v1.py" output="screen">
+    <param name="robot_ns"         value="sumo1"/>
+    <param name="auto_start"       value="$(arg auto_start)"/>
+    <param name="interactive_keys" value="false"/>
+  </node>
+
+  <node name="controller_sumo2" pkg="robo_sumo" type="sumo_controller_v1.py" output="screen">
+    <param name="robot_ns"         value="sumo2"/>
+    <param name="auto_start"       value="$(arg auto_start)"/>
+    <param name="interactive_keys" value="false"/>
+  </node>
+</launch>

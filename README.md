@@ -3,6 +3,8 @@
 Plataforma de simulação física no **ROS 1 Noetic** e **Gazebo Classic 11** para combate autônomo de robôs da categoria **Mini-Sumô Internacional (`500 g`, `10,0 × 10,0 cm`)**, projetada desde a base para **máximo desempenho computacional (*Real Time Factor* elevado)** tanto em lutas visuais em tempo real quanto em treinamento acelerado (*headless*) de agentes de **Inteligência Artificial**.
 
 > Projeto irmão de [`SeguidorDeLinhaROS`](https://github.com/JourdanHen/SeguidorDeLinhaROS), expandindo a modelagem física e o comparativo entre controle clássico e aprendizado de máquina para um cenário **multiagente competitivo e adversário**.
+>
+> 📄 **Referência rápida de todos os comandos do terminal:** consulte [**`COMANDOS.md`**](COMANDOS.md).
 
 ---
 
@@ -89,27 +91,32 @@ cd ~/catkin_ws && catkin_make
 source ~/catkin_ws/devel/setup.bash
 ```
 
-### Execução (Controlador Convencional Modo 1 + Multi-Ringues)
+### Execução Rápida (Duelo de 2 Robôs ou Treino com Caixas — veja todos os detalhes em [`COMANDOS.md`](COMANDOS.md))
 
-1. **Subir o Gazebo no mapa de treinos com os 4 círculos e caixas de `500 g`:**
+#### Opção A — Duelo 1v1 de 2 Robôs na Pista Grande (`Ø 154 cm`) ligando ao mesmo tempo:
+1. **Terminal 1 (Gazebo + `sumo1` vs `sumo2` posicionados e aguardando largada):**
    ```bash
-   roslaunch robo_sumo gazebo.launch
+   roslaunch robo_sumo duelo.launch
    ```
-   *(Opções: `mapa:=pista` usa a pista antiga + Dojô; `mapa:=dojo` abre apenas o Dojô único; `controlador_v1:=true` já sobe o controlador automaticamente; `spawn_oponente:=true` instancia o `sumo2`).*
+   *(Ou `roslaunch robo_sumo duelo.launch auto_start:=true` para já saírem lutando direto!)*
+2. **Terminal 2 (Painel de Comando Simultâneo — aperte `s` para largar os dois juntos, `p` para pausar, `r` para resetar, `1..4` para trocar de ringue):**
+   ```bash
+   rosrun robo_sumo sumo_arena.py
+   ```
+3. **Terminal 3 (Monitor Separado de Sensores, Estados e Vencedor do Round):**
+   ```bash
+   rosrun robo_sumo sumo_monitor.py
+   ```
 
-2. **Rodar o Controlador Convencional — Modo 1 (Busca lenta + Giro `150°` na borda + Alinhamento central + Ataque máximo):**
-   ```bash
-   rosrun robo_sumo sumo_controller_v1.py
-   ```
-   - `1` / `2` / `3` / `4`: teleporta o robô e reseta a caixa de `500 g` entre os **4 ringues** (`Ø 77 cm`, `Ø 55 cm`, `Ø 105 cm` e `Ø 154 cm`).
-   - `R`: reseta o robô e a caixa de `500 g` do ringue atual.
-   - `B`: alterna abertura das bandeiras (`0°` ↔ `90°`).
-   - `P` / `Q`: pausa/retoma ou encerra.
-
-3. **Ou testar manualmente via teclado (`sumo_teleop_test.py`):**
-   ```bash
-   rosrun robo_sumo sumo_teleop_test.py
-   ```
+#### Opção B — Treino de 1 Robô contra as 4 Caixas de `500 g`:
+```bash
+# Terminal 1:
+roslaunch robo_sumo gazebo.launch controlador_v1:=true
+# Terminal 2 (painel p/ trocar ringues 1..4 e resetar com 'r'):
+rosrun robo_sumo sumo_arena.py _initial_ring:=1
+# Terminal 3 (telemetria em tempo real):
+rosrun robo_sumo sumo_monitor.py
+```
 
 ---
 

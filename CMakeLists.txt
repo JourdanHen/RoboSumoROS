@@ -17,8 +17,10 @@ include_directories(
 )
 
 catkin_install_python(PROGRAMS
+  scripts/sumo_arena.py
   scripts/sumo_controller_v1.py
   scripts/sumo_drive_controller.py
+  scripts/sumo_monitor.py
   scripts/sumo_sensor_processor.py
   scripts/sumo_teleop_test.py
   DESTINATION ${CATKIN_PACKAGE_BIN_DESTINATION}
