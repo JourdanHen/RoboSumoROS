@@ -1,0 +1,39 @@
+<launch>
+  <!-- Argumentos gerais da simulacao -->
+  <arg name="gui"            default="true"/>
+  <arg name="paused"         default="false"/>
+  <arg name="arena_limpa"    default="false"/>
+  <arg name="spawn_oponente" default="false"/>
+
+  <!-- Escolha do mundo: pista completa com Dojo (default) ou apenas Dojo ultra-leve p/ RL -->
+  <arg name="world_file" value="$(find robo_sumo)/worlds/dojo_sumo.world"  if="$(arg arena_limpa)"/>
+  <arg name="world_file" value="$(find robo_sumo)/worlds/pista_sumo.world" unless="$(arg arena_limpa)"/>
+
+  <!-- 1) Inicia Gazebo -->
+  <include file="$(find gazebo_ros)/launch/empty_world.launch">
+    <arg name="world_name"   value="$(arg world_file)"/>
+    <arg name="paused"       value="$(arg paused)"/>
+    <arg name="use_sim_time" value="true"/>
+    <arg name="gui"          value="$(arg gui)"/>
+  </include>
+
+  <!-- 2) Spawn do Robo Principal (sumo1) atras da linha Shikiri esquerda -->
+  <include file="$(find robo_sumo)/launch/spawn_sumo.launch">
+    <arg name="robot_ns" value="sumo1"/>
+    <arg name="x"        value="-0.12"/>
+    <arg name="y"        value="0.0"/>
+    <arg name="z"        value="0.005"/>
+    <arg name="yaw"      value="0.0"/>
+  </include>
+
+  <!-- 3) Spawn opcional do segundo robo oponente (sumo2) frente a frente (spawn_oponente:=true) -->
+  <group if="$(arg spawn_oponente)">
+    <include file="$(find robo_sumo)/launch/spawn_sumo.launch">
+      <arg name="robot_ns" value="sumo2"/>
+      <arg name="x"        value="0.12"/>
+      <arg name="y"        value="0.0"/>
+      <arg name="z"        value="0.005"/>
+      <arg name="yaw"      value="3.14159265"/>
+    </include>
+  </group>
+</launch>

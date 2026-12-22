@@ -1,0 +1,13 @@
+material pista_material/material
+{
+  technique
+  {
+    pass
+    {
+      texture_unit
+      {
+        texture pista.png
+      }
+    }
+  }
+}

@@ -1,0 +1,25 @@
+# Controladores ros_control do Mini-Sumo 500g (relativos ao namespace do robo)
+joint_state_controller:
+  type: joint_state_controller/JointStateController
+  publish_rate: 50
+
+roda_esquerda_controller:
+  type: velocity_controllers/JointVelocityController
+  joint: joint_roda_esquerda
+  pid: {p: 2.0, i: 0.01, d: 0.05}
+
+roda_direita_controller:
+  type: velocity_controllers/JointVelocityController
+  joint: joint_roda_direita
+  pid: {p: 2.0, i: 0.01, d: 0.05}
+
+# Servos independentes das bandeiras (0.0 rad = erguida p/ cima; 1.5708 rad = aberta 90 graus)
+bandeira_esquerda_controller:
+  type: effort_controllers/JointPositionController
+  joint: joint_bandeira_esquerda
+  pid: {p: 0.25, i: 0.0, d: 0.015}
+
+bandeira_direita_controller:
+  type: effort_controllers/JointPositionController
+  joint: joint_bandeira_direita
+  pid: {p: 0.25, i: 0.0, d: 0.015}

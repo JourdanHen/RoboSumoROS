@@ -1,0 +1,117 @@
+# RoboSumoROS — Simulação Otimizada e Controle Clássico vs. Machine Learning para Mini-Sumô Autônomo
+
+Plataforma de simulação física no **ROS 1 Noetic** e **Gazebo Classic 11** para combate autônomo de robôs da categoria **Mini-Sumô Internacional (`500 g`, `10,0 × 10,0 cm`)**, projetada desde a base para **máximo desempenho computacional (*Real Time Factor* elevado)** tanto em lutas visuais em tempo real quanto em treinamento acelerado (*headless*) de agentes de **Inteligência Artificial**.
+
+> Projeto irmão de [`SeguidorDeLinhaROS`](https://github.com/JourdanHen/SeguidorDeLinhaROS), expandindo a modelagem física e o comparativo entre controle clássico e aprendizado de máquina para um cenário **multiagente competitivo e adversário**.
+
+---
+
+## 1. Visão e Objetivos do Projeto
+
+O objetivo central do **RoboSumoROS** é desenvolver, comparar e colocar em duelo direto no mesmo ringue (**Dojô**) duas famílias de controladores autônomos operando exatamente sobre os mesmos sensores e atuadores físicos:
+
+1. **Controlador Convencional (Determinístico / Máquina de Estados + Controle Reativo):**
+   - Lógica explícita estruturada em estados táticos (*Largada & Abertura de Bandeiras*, *Busca/Varredura*, *Perseguição & Alinhamento PD na Rampa*, *Empurrão Máximo* e *Evasão de Emergência na Borda Branca*).
+   - Uso deliberado das **duas bandeiras laterais articuladas** para finta na largada ou distração dos sensores laterais/frontais do adversário.
+2. **Controlador de Machine Learning (Reinforcement Learning / Imitação + *Self-Play*):**
+   - Ambiente compatível com `gymnasium.Env` integrado ao Gazebo em modo acelerado (`gui:=false`), recebendo o vetor consolidado de sensores (`5` distâncias do oponente + `4` sensores binários de borda + estado das bandeiras) e comandando velocidades linear/angular (`v`, `ω`) e posição das bandeiras.
+   - Treinamento progressivo: inicialmente contra alvos/controlador convencional (ou *Behavioral Cloning* inicial) e posteriormente via **PPO (*Proximal Policy Optimization*) com *Self-Play*** para descoberta autônoma de políticas de esquiva, flanqueamento e finta.
+
+---
+
+## 2. Especificações do Robô (`Mini-Sumô 500 g`)
+
+O modelo [`urdf/robo_sumo.urdf.xacro`](urdf/robo_sumo.urdf.xacro) segue as regras internacionais de Mini-Sumô (e diretrizes de ringue da CoRA/UFMG):
+
+| Parâmetro | Especificação no Modelo | Regra Mini-Sumô |
+|-----------|-------------------------|-----------------|
+| **Dimensões na largada** | `9,6 × 9,8 cm` (bandeiras erguidas a `90°` para cima) | Máx. `10,0 × 10,0 cm` (altura livre) |
+| **Massa total** | `~0,496 kg` (centro de massa rebaixado em `z = 14 mm`) | Máx. `0,500 kg` (`500 g`) |
+| **Geometria frontal** | Cunha/rampa inclinada (`~28,6°`), lâmina a `0,7 mm` do solo ($\mu_1 = 0,15$) | Sem dispositivos perfurantes/vácuo |
+| **Tração diferencial** | 2 rodas traseiras de silicone ($\mu_1 = 2,5$, $R = 16\text{ mm}$, $L = 82\text{ mm}$) | `VelocityJointInterface` |
+| **Bandeiras táticas** | **2 bandeiras laterais independentes** (`0,0 rad` = vertical p/ cima; `1,57 rad` = aberta a `90°`) | Expansão permitida após início do round |
+| **Sensores de oponente** | **5 sensores raycast IR/ToF** (`3` frontais na rampa + `2` laterais, `1,5–80 cm` @ `40 Hz`) | `libgazebo_ros_range.so` |
+| **Sensores de borda** | **4 sensores ópticos inferiores** (`2` frontais + `2` traseiros, `8×8 px` @ `30 Hz`) | `libgazebo_ros_camera.so` |
+
+### Por que Zero Modelos CAD/STL no Gazebo?
+No motor físico *single-thread* ODE (`1.000 Hz`) do Gazebo Classic 11, malhas STL densas derrubam drasticamente o *Real Time Factor* (RTF) durante contatos entre múltiplos robôs. Neste projeto:
+- **100% da colisão e da visualização** usam primitivas analíticas puras (`<box>`, `<cylinder>`, `<sphere>`), resultando em apenas **5 corpos rígidos dinâmicos por robô** (chassi fundido, 2 rodas e 2 bandeiras).
+- Os 5 sensores de distância utilizam *raycast* direto na CPU (`3` raios por sensor, custo zero de GPU), e os 4 sensores inferiores de linha usam matrizes mínimas `8×8 px` (**52× menos pixels** que um arranjo clássico de 13 câmeras `32×32 px`).
+- As tags `<collision>` do `base_link` seguem a regra sem atributo `name="..."`, garantindo que o conversor `urdf_to_sdf` preserve os coeficientes de baixo atrito ($\mu_1 = 0,15$) da rampa e dos apoios esféricos.
+
+---
+
+## 3. Arena (Dojô) e Mundos de Simulação
+
+O Dojô segue o padrão oficial de Mini-Sumô (**diâmetro externo `77,0 cm`**, interior preto, borda branca *Tawara* de `2,5 cm` e duas linhas centrais *Shikiri* marrons de `10,0 × 1,0 cm` separadas por `10,0 cm`), sempre centrado em `(0, 0)`:
+
+- [`worlds/pista_sumo.world`](worlds/pista_sumo.world) *(padrão)*: Reaproveita o mapa completo da pista CoRA (`models/pista_model`) com o Dojô plano oficial posicionado em `(0, 0)`.
+- [`worlds/dojo_sumo.world`](worlds/dojo_sumo.world) *(`arena_limpa:=true`)*: Mundo ultra-leve contendo apenas o Dojô analítico sem a textura `10000×10000 px` (`~400 MB` de VRAM), dedicado a lutas rápidas e treinamento intensivo de IA.
+
+---
+
+## 4. Arquitetura ROS e Tópicos (Multi-Robô por Namespace)
+
+Todo robô roda isolado sob seu próprio namespace (`/sumo1`, `/sumo2`, etc.), permitindo instanciar **Convencional vs. IA** na mesma arena sem alterar uma linha de código:
+
+```text
+/<robot_ns>/
+ ├── cmd_vel                 (geometry_msgs/Twist)           -> Velocidade linear.x (m/s) e angular.z (rad/s)
+ ├── flags/left              (std_msgs/Float64)              -> Servo bandeira esquerda [0.0 = cima, 1.5708 = aberta]
+ ├── flags/right             (std_msgs/Float64)              -> Servo bandeira direita  [0.0 = cima, 1.5708 = aberta]
+ ├── flags/both              (std_msgs/Float64)              -> Aciona ambas as bandeiras simultaneamente
+ ├── opponent_sensors        (std_msgs/Float32MultiArray)    -> [front_left, front_center, front_right, side_left, side_right] (m)
+ └── border_sensors          (std_msgs/Int32MultiArray)      -> [front_left, front_right, rear_left, rear_right] (1=branco, 0=preto)
+```
+
+---
+
+## 5. Como Instalar e Executar (Ubuntu 20.04 / Windows 11 via WSL 2 + WSLg)
+
+### Pré-requisitos (ROS 1 Noetic)
+```bash
+sudo apt update
+sudo apt install -y ros-noetic-desktop-full ros-noetic-ros-control ros-noetic-ros-controllers \
+  ros-noetic-gazebo-ros-control ros-noetic-xacro python3-numpy
+```
+
+### Compilação no Workspace Catkin
+```bash
+mkdir -p ~/catkin_ws/src && cd ~/catkin_ws/src
+git clone https://github.com/JourdanHen/RoboSumoROS.git robo_sumo
+chmod +x ~/catkin_ws/src/robo_sumo/scripts/*.py
+cd ~/catkin_ws && catkin_make
+source ~/catkin_ws/devel/setup.bash
+```
+
+### Execução (v0.1 — Spawn, Teleoperação, Bandeiras e Sensores)
+
+1. **Subir o Gazebo com o robô `sumo1` no Dojô (na pista completa):**
+   ```bash
+   roslaunch robo_sumo gazebo.launch
+   ```
+   *(Opções extras: `arena_limpa:=true` usa o mundo leve sem textura PNG; `spawn_oponente:=true` já instancia também o `sumo2` frente a frente no ringue; `gui:=false` roda headless).*
+
+2. **Testar movimentação, abertura das bandeiras e leitura dos sensores via teclado:**
+   ```bash
+   rosrun robo_sumo sumo_teleop_test.py
+   ```
+   - `W` / `S` / `A` / `D` / `X`: frente, ré, giro esquerda/direita e parada.
+   - `1` / `2` / `ESPAÇO`: levanta (`0°`) ou abaixa (`90°`) a bandeira esquerda, direita ou ambas.
+   - `P`: imprime no terminal as leituras em tempo real dos **5 sensores de oponente** e **4 sensores de borda**.
+
+---
+
+## 6. Roadmap de Desenvolvimento
+
+- [x] **Fase 1 (v0.1 — Fundação & Spawn):** Modelagem física 100% primitiva do Mini-Sumô `500 g` (rampa + 2 rodas + 2 bandeiras independentes iniciando erguidas), 5 sensores de distância + 4 sensores de borda, mundos `pista_sumo.world` e `dojo_sumo.world`, suporte nativo multi-robô (`/sumo1`, `/sumo2`) e teleoperação de validação.
+- [ ] **Fase 2 (Arena de Duelo & Nó Árbitro):** Spawn automatizado de 2 robôs atrás das linhas *Shikiri*, temporizador de largada, detecção automática de saída do Dojô (vitória/derrota) e serviço de *reset* instantâneo de round.
+- [ ] **Fase 3 (Controlador Convencional):** Máquina de estados finitos (FSM) competitiva com abertura tática das bandeiras, busca ativa, perseguição PD e evasão de borda.
+- [ ] **Fase 4 (Controlador de Machine Learning):** Ambiente `gymnasium.Env` (`rl/`), treinamento acelerado via RL (**PPO** / *Self-Play*) e avaliação comparativa em lutas diretas **Controlador Convencional vs. Controlador ML**.
+
+---
+
+## Autor
+
+**Jourdan Henrique Martins Pereira**  
+Engenharia de Sistemas — Universidade Federal de Minas Gerais (UFMG)

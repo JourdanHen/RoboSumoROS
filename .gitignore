@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+*.pyo
+*.swp
+*~
+.DS_Store
+logs/
+*.csv
+*.bag
+build/
+devel/
+.catkin_workspace

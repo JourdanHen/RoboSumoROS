@@ -1,0 +1,37 @@
+<launch>
+  <arg name="robot_ns" default="sumo1"/>
+  <arg name="x"        default="-0.12"/>
+  <arg name="y"        default="0.0"/>
+  <arg name="z"        default="0.005"/>
+  <arg name="yaw"      default="0.0"/>
+
+  <group ns="$(arg robot_ns)">
+    <!-- 1) URDF/Xacro parametrizado com o namespace do robo -->
+    <param name="robot_description"
+           command="$(find xacro)/xacro '$(find robo_sumo)/urdf/robo_sumo.urdf.xacro' robot_ns:=$(arg robot_ns)"/>
+
+    <!-- 2) Configuracao dos controladores de rodas e bandeiras -->
+    <rosparam file="$(find robo_sumo)/config/controllers.yaml" command="load"/>
+
+    <!-- 3) Spawn no Gazebo atras da linha Shikiri -->
+    <node name="spawn_urdf" pkg="gazebo_ros" type="spawn_model" output="screen"
+          args="-param robot_description -urdf -model $(arg robot_ns) -x $(arg x) -y $(arg y) -z $(arg z) -Y $(arg yaw)"/>
+
+    <!-- 4) Gerenciador de controladores ros_control -->
+    <node name="controller_spawner" pkg="controller_manager" type="spawner" respawn="false"
+          output="screen"
+          args="joint_state_controller roda_esquerda_controller roda_direita_controller bandeira_esquerda_controller bandeira_direita_controller"/>
+
+    <!-- 5) TF / Estado das juntas -->
+    <node name="robot_state_publisher" pkg="robot_state_publisher" type="robot_state_publisher"
+          respawn="false" output="screen"/>
+
+    <!-- 6) Conversor diferencial (/cmd_vel -> rodas) + acionamento das bandeiras -->
+    <node name="sumo_drive_controller" pkg="robo_sumo" type="sumo_drive_controller.py"
+          output="screen"/>
+
+    <!-- 7) Processador unificado dos 5 sensores de oponente + 4 sensores de borda -->
+    <node name="sumo_sensor_processor" pkg="robo_sumo" type="sumo_sensor_processor.py"
+          output="screen"/>
+  </group>
+</launch>

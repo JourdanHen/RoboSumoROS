@@ -1,0 +1,436 @@
+<?xml version="1.0"?>
+<robot name="robo_sumo" xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+  <!-- Namespace para suportar 1 ou 2 robos lutando na mesma arena -->
+  <xacro:arg name="robot_ns" default="sumo1"/>
+  <xacro:property name="ns" value="$(arg robot_ns)"/>
+  <xacro:property name="M_PI" value="3.1415926535897931"/>
+
+  <!-- Materiais RViz -->
+  <material name="chassi_escuro"><color rgba="0.18 0.18 0.20 1.0"/></material>
+  <material name="rampa_metal"><color rgba="0.72 0.74 0.76 1.0"/></material>
+  <material name="pcb_verde"><color rgba="0.10 0.48 0.22 1.0"/></material>
+  <material name="preto_fosco"><color rgba="0.08 0.08 0.08 1.0"/></material>
+  <material name="branco_bandeira"><color rgba="0.96 0.96 0.96 1.0"/></material>
+  <material name="sensor_azul"><color rgba="0.10 0.45 0.90 1.0"/></material>
+  <material name="sensor_vermelho"><color rgba="0.90 0.15 0.15 1.0"/></material>
+
+  <!-- Link raiz sem inercia para compatibilidade limpa com KDL/robot_state_publisher -->
+  <link name="dummy_link"/>
+  <joint name="dummy_joint" type="fixed">
+    <parent link="dummy_link"/>
+    <child link="base_link"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+  </joint>
+
+  <!-- =========================================================================
+       CHASSI + RAMPA FRONTAL (Mini-Sumo 500g: 9.6 x 9.8 cm na largada, ~0.496 kg)
+       100% primitivas analiticas ODE (zero malhas STL/CAD -> RTF maximo)
+       IMPORTANTE: tags <collision> sem atributo name="..." para preservar mu1/mu2
+       ========================================================================= -->
+  <link name="base_link">
+    <!-- Bloco traseiro do chassi -->
+    <visual>
+      <origin xyz="-0.016 0.0 0.016" rpy="0 0 0"/>
+      <geometry>
+        <box size="0.058 0.062 0.024"/>
+      </geometry>
+      <material name="chassi_escuro"/>
+    </visual>
+    <!-- Abas laterais de protecao da cunha -->
+    <visual>
+      <origin xyz="0.016 0.043 0.011" rpy="0 0 0"/>
+      <geometry>
+        <box size="0.032 0.006 0.014"/>
+      </geometry>
+      <material name="chassi_escuro"/>
+    </visual>
+    <visual>
+      <origin xyz="0.016 -0.043 0.011" rpy="0 0 0"/>
+      <geometry>
+        <box size="0.032 0.006 0.014"/>
+      </geometry>
+      <material name="chassi_escuro"/>
+    </visual>
+
+    <!-- Colisao 1: corpo estrutural -->
+    <collision>
+      <origin xyz="-0.012 0.0 0.016" rpy="0 0 0"/>
+      <geometry>
+        <box size="0.066 0.062 0.024"/>
+      </geometry>
+    </collision>
+    <!-- Colisao 2: rampa frontal inclinada (~28.6 graus, borda a ~0.7mm do solo) -->
+    <collision>
+      <origin xyz="0.027 0.0 0.013" rpy="0 0.50 0"/>
+      <geometry>
+        <box size="0.044 0.094 0.004"/>
+      </geometry>
+    </collision>
+    <!-- Colisao 3 e 4: apoios esfericos deslizantes frontal e traseiro -->
+    <collision>
+      <origin xyz="0.035 0.0 0.003" rpy="0 0 0"/>
+      <geometry>
+        <sphere radius="0.003"/>
+      </geometry>
+    </collision>
+    <collision>
+      <origin xyz="-0.040 0.0 0.003" rpy="0 0 0"/>
+      <geometry>
+        <sphere radius="0.003"/>
+      </geometry>
+    </collision>
+
+    <inertial>
+      <mass value="0.405"/>
+      <origin xyz="0.004 0.0 0.014" rpy="0 0 0"/>
+      <inertia ixx="0.000242" ixy="0.0" ixz="0.0"
+               iyy="0.000331" iyz="0.0"
+               izz="0.000521"/>
+    </inertial>
+  </link>
+
+  <gazebo reference="base_link">
+    <material>Gazebo/DarkGrey</material>
+    <mu1>0.15</mu1>
+    <mu2>0.12</mu2>
+    <kp>800000.0</kp>
+    <kd>2000.0</kd>
+  </gazebo>
+
+  <!-- Detalhes visuais leves (fundidos pelo urdf_to_sdf no mesmo corpo rigido ODE) -->
+  <link name="rampa_visual_link">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <box size="0.044 0.094 0.004"/>
+      </geometry>
+      <material name="rampa_metal"/>
+    </visual>
+    <inertial>
+      <mass value="0.0005"/>
+      <inertia ixx="1e-8" ixy="0" ixz="0" iyy="1e-8" iyz="0" izz="1e-8"/>
+    </inertial>
+  </link>
+  <joint name="rampa_visual_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="rampa_visual_link"/>
+    <origin xyz="0.027 0.0 0.013" rpy="0 0.50 0"/>
+  </joint>
+  <gazebo reference="rampa_visual_link">
+    <material>Gazebo/Grey</material>
+  </gazebo>
+
+  <link name="pcb_visual_link">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <box size="0.046 0.054 0.002"/>
+      </geometry>
+      <material name="pcb_verde"/>
+    </visual>
+    <inertial>
+      <mass value="0.0005"/>
+      <inertia ixx="1e-8" ixy="0" ixz="0" iyy="1e-8" iyz="0" izz="1e-8"/>
+    </inertial>
+  </link>
+  <joint name="pcb_visual_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="pcb_visual_link"/>
+    <origin xyz="-0.012 0.0 0.029" rpy="0 0 0"/>
+  </joint>
+  <gazebo reference="pcb_visual_link">
+    <material>Gazebo/Green</material>
+  </gazebo>
+
+  <link name="torre_servo_link">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <box size="0.024 0.026 0.020"/>
+      </geometry>
+      <material name="preto_fosco"/>
+    </visual>
+    <inertial>
+      <mass value="0.0005"/>
+      <inertia ixx="1e-8" ixy="0" ixz="0" iyy="1e-8" iyz="0" izz="1e-8"/>
+    </inertial>
+  </link>
+  <joint name="torre_servo_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="torre_servo_link"/>
+    <origin xyz="-0.006 0.0 0.040" rpy="0 0 0"/>
+  </joint>
+  <gazebo reference="torre_servo_link">
+    <material>Gazebo/FlatBlack</material>
+  </gazebo>
+
+  <!-- =========================================================================
+       TRACAO DIFERENCIAL (2 Rodas Traseiras de Silicone: R=16mm, L=82mm)
+       Largura externa total = 2 * (0.041 + 0.008) = 0.098 m <= 10.0 cm
+       ========================================================================= -->
+  <xacro:macro name="roda_sumo" params="prefix y_pos">
+    <link name="roda_${prefix}">
+      <visual>
+        <origin xyz="0 0 0" rpy="${M_PI/2} 0 0"/>
+        <geometry>
+          <cylinder radius="0.016" length="0.016"/>
+        </geometry>
+        <material name="preto_fosco"/>
+      </visual>
+      <collision>
+        <origin xyz="0 0 0" rpy="${M_PI/2} 0 0"/>
+        <geometry>
+          <cylinder radius="0.016" length="0.016"/>
+        </geometry>
+      </collision>
+      <inertial>
+        <mass value="0.035"/>
+        <origin xyz="0 0 0" rpy="0 0 0"/>
+        <inertia ixx="0.00000299" ixy="0.0" ixz="0.0"
+                 iyy="0.00000448" iyz="0.0"
+                 izz="0.00000299"/>
+      </inertial>
+    </link>
+
+    <joint name="joint_roda_${prefix}" type="continuous">
+      <parent link="base_link"/>
+      <child link="roda_${prefix}"/>
+      <origin xyz="-0.018 ${y_pos} 0.016" rpy="0 0 0"/>
+      <axis xyz="0 1 0"/>
+      <dynamics damping="0.02" friction="0.0"/>
+    </joint>
+
+    <gazebo reference="roda_${prefix}">
+      <material>Gazebo/FlatBlack</material>
+      <mu1>2.5</mu1>
+      <mu2>2.3</mu2>
+      <kp>1000000.0</kp>
+      <kd>100.0</kd>
+      <surface>
+        <friction>
+          <ode>
+            <slip1>0.05</slip1>
+            <slip2>0.05</slip2>
+          </ode>
+        </friction>
+      </surface>
+    </gazebo>
+
+    <transmission name="transmission_roda_${prefix}">
+      <type>transmission_interface/SimpleTransmission</type>
+      <joint name="joint_roda_${prefix}">
+        <hardwareInterface>hardware_interface/VelocityJointInterface</hardwareInterface>
+      </joint>
+      <actuator name="motor_roda_${prefix}">
+        <hardwareInterface>hardware_interface/VelocityJointInterface</hardwareInterface>
+        <mechanicalReduction>1</mechanicalReduction>
+      </actuator>
+    </transmission>
+  </xacro:macro>
+
+  <xacro:roda_sumo prefix="esquerda" y_pos="0.041"/>
+  <xacro:roda_sumo prefix="direita"  y_pos="-0.041"/>
+
+  <!-- =========================================================================
+       DUAS BANDEIRAS LATERAIS INDEPENDENTES
+       - q = 0.0 rad: levantadas verticalmente para cima (dentro de 10x10 cm!)
+       - q = 1.5708 rad (90 graus): abertas na horizontal para enganar sensores
+       ========================================================================= -->
+  <xacro:macro name="bandeira_sumo" params="prefix y_joint y_panel axis_x">
+    <link name="bandeira_${prefix}">
+      <!-- Haste preta da bandeira -->
+      <visual>
+        <origin xyz="0 0 0.052" rpy="0 0 0"/>
+        <geometry>
+          <box size="0.003 0.003 0.104"/>
+        </geometry>
+        <material name="preto_fosco"/>
+      </visual>
+      <!-- Painel branco da bandeira -->
+      <visual>
+        <origin xyz="0 ${y_panel} 0.074" rpy="0 0 0"/>
+        <geometry>
+          <box size="0.002 0.030 0.064"/>
+        </geometry>
+        <material name="branco_bandeira"/>
+      </visual>
+      <!-- Colisao no painel para ser detectada pelos sensores raycast do oponente -->
+      <collision>
+        <origin xyz="0 ${y_panel} 0.074" rpy="0 0 0"/>
+        <geometry>
+          <box size="0.003 0.030 0.064"/>
+        </geometry>
+      </collision>
+      <inertial>
+        <mass value="0.008"/>
+        <origin xyz="0 ${y_panel} 0.060" rpy="0 0 0"/>
+        <inertia ixx="0.000008" ixy="0.0" ixz="0.0"
+                 iyy="0.000007" iyz="0.0"
+                 izz="0.000002"/>
+      </inertial>
+    </link>
+
+    <joint name="joint_bandeira_${prefix}" type="revolute">
+      <parent link="base_link"/>
+      <child link="bandeira_${prefix}"/>
+      <origin xyz="-0.006 ${y_joint} 0.046" rpy="0 0 0"/>
+      <axis xyz="${axis_x} 0 0"/>
+      <limit lower="-0.05" upper="1.75" effort="0.6" velocity="10.0"/>
+      <dynamics damping="0.02" friction="0.002"/>
+    </joint>
+
+    <gazebo reference="bandeira_${prefix}">
+      <material>Gazebo/White</material>
+      <mu1>0.2</mu1>
+      <mu2>0.2</mu2>
+    </gazebo>
+
+    <transmission name="transmission_bandeira_${prefix}">
+      <type>transmission_interface/SimpleTransmission</type>
+      <joint name="joint_bandeira_${prefix}">
+        <hardwareInterface>hardware_interface/EffortJointInterface</hardwareInterface>
+      </joint>
+      <actuator name="servo_bandeira_${prefix}">
+        <hardwareInterface>hardware_interface/EffortJointInterface</hardwareInterface>
+        <mechanicalReduction>1</mechanicalReduction>
+      </actuator>
+    </transmission>
+  </xacro:macro>
+
+  <!-- Esquerda gira em torno de -X (0 -> +Z cima; +pi/2 -> +Y esquerda) -->
+  <xacro:bandeira_sumo prefix="esquerda" y_joint="0.015"  y_panel="0.016"  axis_x="-1"/>
+  <!-- Direita gira em torno de +X (0 -> +Z cima; +pi/2 -> -Y direita) -->
+  <xacro:bandeira_sumo prefix="direita"  y_joint="-0.015" y_panel="-0.016" axis_x="1"/>
+
+  <!-- =========================================================================
+       5 SENSORES DE DISTANCIA DO OPONENTE (Raycast CPU leve, zero custo de GPU)
+       3 frontais na rampa + 2 laterais (alcance 1.5 cm a 80 cm @ 40 Hz)
+       ========================================================================= -->
+  <xacro:macro name="opponent_sensor" params="name xyz rpy">
+    <link name="${name}_link">
+      <visual>
+        <origin xyz="0 0 0" rpy="0 0 0"/>
+        <geometry>
+          <box size="0.004 0.008 0.006"/>
+        </geometry>
+        <material name="sensor_azul"/>
+      </visual>
+      <inertial>
+        <mass value="0.0002"/>
+        <inertia ixx="1e-9" ixy="0" ixz="0" iyy="1e-9" iyz="0" izz="1e-9"/>
+      </inertial>
+    </link>
+
+    <joint name="${name}_joint" type="fixed">
+      <parent link="base_link"/>
+      <child link="${name}_link"/>
+      <origin xyz="${xyz}" rpy="${rpy}"/>
+    </joint>
+
+    <gazebo reference="${name}_link">
+      <material>Gazebo/Blue</material>
+      <sensor type="ray" name="${name}_ray">
+        <pose>0 0 0 0 0 0</pose>
+        <visualize>false</visualize>
+        <update_rate>40</update_rate>
+        <ray>
+          <scan>
+            <horizontal>
+              <samples>3</samples>
+              <resolution>1</resolution>
+              <min_angle>-0.04</min_angle>
+              <max_angle>0.04</max_angle>
+            </horizontal>
+          </scan>
+          <range>
+            <min>0.015</min>
+            <max>0.80</max>
+            <resolution>0.002</resolution>
+          </range>
+        </ray>
+        <plugin name="${name}_plugin" filename="libgazebo_ros_range.so">
+          <robotNamespace>/${ns}</robotNamespace>
+          <topicName>sensors/${name}</topicName>
+          <frameName>${name}_link</frameName>
+          <radiation>infrared</radiation>
+          <fov>0.08</fov>
+          <gaussianNoise>0.001</gaussianNoise>
+          <updateRate>40</updateRate>
+        </plugin>
+      </sensor>
+    </gazebo>
+  </xacro:macro>
+
+  <xacro:opponent_sensor name="dist_front_center" xyz="0.032  0.000 0.020" rpy="0 0 0.0"/>
+  <xacro:opponent_sensor name="dist_front_left"   xyz="0.030  0.024 0.020" rpy="0 0 0.2618"/>
+  <xacro:opponent_sensor name="dist_front_right"  xyz="0.030 -0.024 0.020" rpy="0 0 -0.2618"/>
+  <xacro:opponent_sensor name="dist_side_left"    xyz="0.014  0.045 0.018" rpy="0 0 ${M_PI/2}"/>
+  <xacro:opponent_sensor name="dist_side_right"   xyz="0.014 -0.045 0.018" rpy="0 0 ${-M_PI/2}"/>
+
+  <!-- =========================================================================
+       4 SENSORES INFERIORES DE BORDA BRANCA (2 frontais + 2 traseiros)
+       Mini-cameras 8x8 px @ 30 Hz apontadas para -Z (52x mais leves que 13x 32x32)
+       ========================================================================= -->
+  <xacro:macro name="border_sensor" params="name xyz">
+    <link name="${name}_link">
+      <visual>
+        <origin xyz="0 0 0" rpy="0 0 0"/>
+        <geometry>
+          <cylinder radius="0.0015" length="0.001"/>
+        </geometry>
+        <material name="sensor_vermelho"/>
+      </visual>
+      <inertial>
+        <mass value="0.0002"/>
+        <inertia ixx="1e-9" ixy="0" ixz="0" iyy="1e-9" iyz="0" izz="1e-9"/>
+      </inertial>
+    </link>
+
+    <joint name="${name}_joint" type="fixed">
+      <parent link="base_link"/>
+      <child link="${name}_link"/>
+      <origin xyz="${xyz}" rpy="0 ${M_PI/2} 0"/>
+    </joint>
+
+    <gazebo reference="${name}_link">
+      <material>Gazebo/Red</material>
+      <sensor type="camera" name="${name}_cam">
+        <update_rate>30</update_rate>
+        <camera>
+          <horizontal_fov>0.5</horizontal_fov>
+          <image>
+            <width>8</width>
+            <height>8</height>
+            <format>R8G8B8</format>
+          </image>
+          <clip>
+            <near>0.001</near>
+            <far>0.05</far>
+          </clip>
+        </camera>
+        <plugin name="${name}_plugin" filename="libgazebo_ros_camera.so">
+          <robotNamespace>/${ns}</robotNamespace>
+          <cameraName>sensors/${name}</cameraName>
+          <imageTopicName>image_raw</imageTopicName>
+          <cameraInfoTopicName>camera_info</cameraInfoTopicName>
+          <frameName>${name}_link</frameName>
+        </plugin>
+      </sensor>
+    </gazebo>
+  </xacro:macro>
+
+  <xacro:border_sensor name="line_front_left"  xyz="0.036  0.036 0.0025"/>
+  <xacro:border_sensor name="line_front_right" xyz="0.036 -0.036 0.0025"/>
+  <xacro:border_sensor name="line_rear_left"   xyz="-0.042  0.034 0.0025"/>
+  <xacro:border_sensor name="line_rear_right"  xyz="-0.042 -0.034 0.0025"/>
+
+  <!-- Plugin ros_control no namespace do robo -->
+  <gazebo>
+    <plugin name="gazebo_ros_control" filename="libgazebo_ros_control.so">
+      <robotNamespace>/${ns}</robotNamespace>
+      <robotSimType>gazebo_ros_control/DefaultRobotHWSim</robotSimType>
+    </plugin>
+  </gazebo>
+
+</robot>

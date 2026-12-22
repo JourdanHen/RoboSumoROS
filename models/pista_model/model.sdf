@@ -1,0 +1,23 @@
+<?xml version="1.0" ?>
+<sdf version="1.6">
+  <model name="pista_model">
+    <static>true</static>
+    <link name="link">
+      <visual name="visual">
+        <geometry>
+          <plane>
+            <normal>0 0 1</normal>
+            <size>10 10</size>
+          </plane>
+        </geometry>
+        <material>
+          <script>
+            <uri>model://pista_model/materials/scripts</uri>
+            <uri>model://pista_model/materials/textures</uri>
+            <name>pista_material/material</name>
+          </script>
+        </material>
+      </visual>
+    </link>
+  </model>
+</sdf>

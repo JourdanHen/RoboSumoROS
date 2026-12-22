@@ -1,0 +1,125 @@
+<?xml version="1.0"?>
+<sdf version="1.6">
+  <world name="mundo_pista_sumo">
+
+    <!-- Fisica ODE otimizada (1000 Hz) -->
+    <physics type="ode">
+      <max_step_size>0.001</max_step_size>
+      <real_time_factor>1</real_time_factor>
+      <real_time_update_rate>1000</real_time_update_rate>
+    </physics>
+
+    <include>
+      <uri>model://sun</uri>
+    </include>
+
+    <!-- Pista completa herdada do Seguidor de Linha (deslocada para alinhar o vao livre ao centro 0,0) -->
+    <include>
+      <uri>model://pista_model</uri>
+      <pose>0 -2.6 0.0001 0 0 0</pose>
+    </include>
+
+    <!-- Plano fisico de colisao do solo -->
+    <model name="ground_plane">
+      <static>true</static>
+      <link name="link">
+        <collision name="collision">
+          <geometry>
+            <plane>
+              <normal>0 0 1</normal>
+              <size>100 100</size>
+            </plane>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <plane>
+              <normal>0 0 1</normal>
+              <size>100 100</size>
+            </plane>
+          </geometry>
+          <material>
+            <script>
+              <uri>file://media/materials/scripts/gazebo.material</uri>
+              <name>Gazebo/Black</name>
+            </script>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- Dojo Oficial Mini-Sumo / CoRA plano centrado em (0, 0):
+         Diametro externo = 77.0 cm (r = 0.385 m), borda branca Tawara = 2.5 cm (r_int = 0.360 m)
+         Linhas Shikiri centrais: 10 cm x 1 cm separadas por 10 cm (x = +-0.05 m) -->
+    <model name="dojo_mini_sumo">
+      <static>true</static>
+      <pose>0 0 0 0 0 0</pose>
+      <link name="link">
+        <visual name="tawara_borda_branca">
+          <pose>0 0 0.0003 0 0 0</pose>
+          <geometry>
+            <cylinder>
+              <radius>0.385</radius>
+              <length>0.0002</length>
+            </cylinder>
+          </geometry>
+          <material>
+            <script>
+              <uri>file://media/materials/scripts/gazebo.material</uri>
+              <name>Gazebo/White</name>
+            </script>
+          </material>
+        </visual>
+        <visual name="interior_preto">
+          <pose>0 0 0.0004 0 0 0</pose>
+          <geometry>
+            <cylinder>
+              <radius>0.360</radius>
+              <length>0.0002</length>
+            </cylinder>
+          </geometry>
+          <material>
+            <script>
+              <uri>file://media/materials/scripts/gazebo.material</uri>
+              <name>Gazebo/Black</name>
+            </script>
+          </material>
+        </visual>
+        <!-- Linhas Shikiri (marrom/vermelho escuro para nao disparar threshold > 200 de borda branca) -->
+        <visual name="shikiri_1">
+          <pose>-0.05 0 0.0005 0 0 0</pose>
+          <geometry>
+            <box>
+              <size>0.010 0.100 0.0002</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.45 0.18 0.08 1</ambient>
+            <diffuse>0.45 0.18 0.08 1</diffuse>
+          </material>
+        </visual>
+        <visual name="shikiri_2">
+          <pose>0.05 0 0.0005 0 0 0</pose>
+          <geometry>
+            <box>
+              <size>0.010 0.100 0.0002</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.45 0.18 0.08 1</ambient>
+            <diffuse>0.45 0.18 0.08 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <scene>
+      <ambient>0.8 0.8 0.8 1</ambient>
+      <background>0.7 0.7 0.7 1</background>
+      <shadows>false</shadows>
+    </scene>
+
+    <gravity>0 0 -9.81</gravity>
+
+  </world>
+</sdf>
