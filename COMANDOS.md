@@ -32,11 +32,12 @@ A arquitetura foi dividida em **3 papéis independentes** para que os logs não 
     roslaunch robo_sumo duelo.launch auto_start:=true
     ```
 
-- **Terminal 2 — Abre o Painel de Comando Simultâneo da Arena:**
+- **Terminal 2 — Abre a Central Completa de Configuração da Arena:**
   ```bash
   rosrun robo_sumo sumo_arena.py
   ```
-  - **O que faz:** Abre o painel de teclado instantâneo (não precisa apertar `Enter`). Aperte **`s`** para **ligar os 2 robôs exatamente no mesmo milissegundo** (ou **`c`** para contagem oficial de `5s` antes de ligar os dois), **`p`** para pausar os dois, **`r`** para resetar a luta, ou **`1` / `2` / `3` / `4`** para levar a luta dos 2 robôs para qualquer um dos 4 tamanhos de ringue!
+  - **O que faz:** Abre um menu interativo completo em tela única onde você configura **tudo** sem precisar fechar o Gazebo: escolhe estratégia numerada (`1..6`) para `SUMO1` (**`e`**) e `SUMO2` (**`t`**) com pausa automática, muda de pista/ringue (**`1`..`4`**), alterna entre duelo de 2 robôs e treino com caixa de `500 g` (**`m`**), dispara largada simultânea (**`s`** ou contagem de `5s` **`c`**), pausa/retoma (**`p`** / **`s`**), reseta o round (**`r`**) e zera o placar (**`z`**).
+  - **Parada Automática de Fim de Round:** O árbitro `sumo_referee.py` (iniciado automaticamente pelo launch) monitora o ringue a `30 Hz` e, no exato instante em que um robô (ou a caixa) sai da faixa branca, **trava os DOIS robôs parados (`FIM_ROUND`)** e atualiza o placar!
 
 - **Terminal 3 — Abre o Monitor de Informações e Placar:**
   ```bash
@@ -119,8 +120,9 @@ roslaunch robo_sumo gazebo.launch mapa:=pista
 
 | Comando | O que faz | O que ativa / Tópicos utilizados |
 |---------|-----------|----------------------------------|
-| `rosrun robo_sumo sumo_arena.py` | **Painel de Comando da Arena (Teclado)** — liga, faz contagem de 5s, pausa, reseta e troca de ringue (`1..4`) controlando **1 ou 2 robôs simultaneamente**. | Publica em `/sumo_arena/command`, `/sumo_arena/active_ring`, `/sumo1/flags/both`, `/sumo2/flags/both` e chama `/gazebo/set_model_state`. |
-| `rosrun robo_sumo sumo_monitor.py` | **Monitor em Tempo Real (Dashboard em outro terminal)** — mostra estado da FSM, sensores de oponente, sensores de borda, bandeiras, raio atual e vencedor do round. | Apenas leitura (subscreve `/gazebo/model_states`, `/<ns>/controller_state`, `/<ns>/opponent_sensors`, `/<ns>/border_sensors`, `/<ns>/joint_states`). |
+| `rosrun robo_sumo sumo_arena.py` | **Central Completa de Controle da Arena (Menu Interativo)** — escolhe estratégia `1..6` de cada robô (`e`/`t`), troca pista (`1..4`), alterna `2 Robôs ↔ Caixa 500g` (`m`), pausa/retoma (`p`/`s`), contagem 5s (`c`), reseta (`r`) e zera placar (`z`). | Publica em `/sumo_arena/command`, `/sumo_arena/active_ring`, `/sumo_arena/mode`, `/sumo1/set_strategy`, `/sumo2/set_strategy` e chama `/gazebo/set_model_state`. |
+| `rosrun robo_sumo sumo_monitor.py` | **Monitor em Tempo Real (Dashboard em outro terminal)** — mostra placar oficial, estratégia ativa, estado da FSM, sensores de oponente/borda e vencedor do round. | Apenas leitura (`/sumo_arena/match_status`, `/gazebo/model_states`, `/<ns>/active_strategy`, `/<ns>/controller_state`, sensores). |
+| `rosrun robo_sumo sumo_referee.py` | *(Automático nos launches)* **Árbitro Oficial da Partida** — detecta saída do ringue a `30 Hz`, **para imediatamente os dois robôs (`FIM_ROUND`)** na derrota e contabiliza o placar. | Lê `/gazebo/model_states` e publica `"finish"` em `/sumo_arena/command` + placar em `/sumo_arena/match_status`. |
 | `rosrun robo_sumo sumo_controller_v1.py` | **Controlador Convencional — Modo 1** (busca lenta `0,20 m/s`, recuo + giro de `150°` na borda, alinhamento central e ataque total `0,68 m/s`). Aceita `_robot_ns:=sumo1` ou `sumo2`. | Lê `/<ns>/opponent_sensors`, `/<ns>/border_sensors`, `/<ns>/joint_states` e `/sumo_arena/command`; publica `/<ns>/cmd_vel` e `/<ns>/controller_state`. |
 | `rosrun robo_sumo sumo_teleop_test.py` | **Controle Manual pelo Teclado (`WASD`)** — permite dirigir um robô manualmente e testar cada bandeira separadamente (`1`, `2`, `Espaço`). Aceita `_robot_ns:=sumo2` para dirigir o robô 2! | Publica `/<ns>/cmd_vel`, `/<ns>/flags/left` e `/<ns>/flags/right`. |
 | `rosrun robo_sumo sumo_drive_controller.py` | *(Automático no launch)* Converte `/cmd_vel` na velocidade angular das rodas e controla o ângulo `[0, 90°]` dos servos das bandeiras. | Publica nos `JointVelocityController` das rodas e `JointPositionController` das bandeiras. |
@@ -132,12 +134,14 @@ roslaunch robo_sumo gazebo.launch mapa:=pista
 
 | Tecla | Ação Executada |
 |-------|----------------|
-| **`s`** | **LARGADA SIMULTÂNEA IMEDIATA:** Ativa `sumo1` e `sumo2` ao mesmo tempo. |
-| **`c`** | **CONTAGEM OFICIAL (5 segundos):** Pausa, conta `5..4..3..2..1` e ativa os dois robôs juntos. |
-| **`p`** | **PAUSAR:** Para imediatamente as rodas dos dois robôs (`PARADO`). |
-| **`r`** | **RESETAR ROUND:** Para os robôs, ergue as bandeiras para `0°` e reposiciona os 2 robôs frente a frente (ou o robô + caixa de `500 g`) no ringue atual. |
-| **`e`** | **TROCAR ESTRATÉGIA DO `SUMO1`:** Alterna ao vivo entre `padrao` → `tornado` → `arco_flanco` → `matador` → `woodpecker` → `emboscada`. |
-| **`t`** | **TROCAR ESTRATÉGIA DO `SUMO2`:** Alterna ao vivo entre `padrao` → `tornado` → `arco_flanco` → `matador` → `woodpecker` → `emboscada`. |
+| **`s`** | **LARGADA / RETOMAR:** Liga `sumo1` e `sumo2` juntos (ou retoma a luta de onde foi pausada com `p`). |
+| **`c`** | **CONTAGEM OFICIAL (5 segundos):** Pausa, conta `5..4..3..2..1` na tela e dispara largada simultânea. |
+| **`p`** | **PAUSAR:** Congela imediatamente as rodas dos dois robôs (`PARADO`) no ponto atual. |
+| **`r`** | **RESETAR ROUND:** Para os robôs, ergue as bandeiras para `0°` e reposiciona na largada do ringue atual. |
+| **`z`** | **ZERAR PLACAR:** Reinicia o placar oficial (`SUMO1 [0] x [0] SUMO2`). |
+| **`m`** | **ALTERNAR MODO:** Troca ao vivo entre **Duelo 2 Robôs (`sumo1 vs sumo2`)** e **Treino 1 Robô vs Caixa `500 g`**. |
+| **`e`** | **ESCOLHER ESTRATÉGIA DO `SUMO1`:** Pausa a luta automaticamente e abre o seletor numerado **`[1..6]`** (`padrao`, `tornado`, `arco_flanco`, `matador`, `woodpecker`, `emboscada`). |
+| **`t`** | **ESCOLHER ESTRATÉGIA DO `SUMO2`:** Pausa a luta automaticamente e abre o seletor numerado **`[1..6]`**. |
 | **`1`** | Muda a luta/treino para o **Ringue 1 (`Ø 77 cm` — Oficial Mini-Sumô)** e reposiciona os modelos. |
 | **`2`** | Muda a luta/treino para o **Ringue 2 (`Ø 55 cm` — Compacto)** e reposiciona os modelos. |
 | **`3`** | Muda a luta/treino para o **Ringue 3 (`Ø 105 cm` — Intermediário)** e reposiciona os modelos. |

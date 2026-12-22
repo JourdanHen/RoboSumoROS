@@ -47,4 +47,11 @@
         type="sumo_controller_v1.py" output="screen">
     <param name="strategy" value="$(arg est1)"/>
   </node>
+
+  <!-- 5) Arbitro Oficial Automatico (para o robo assim que expulsar a caixa ou sair do ringue) -->
+  <node name="sumo_referee" pkg="robo_sumo" type="sumo_referee.py" output="screen">
+    <param name="initial_ring" value="1"/>
+    <param name="initial_mode" value="$(eval 'duelo' if arg('spawn_oponente') else 'caixa')"/>
+    <param name="auto_start"   value="$(arg controlador_v1)"/>
+  </node>
 </launch>

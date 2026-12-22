@@ -64,6 +64,7 @@ class SumoControllerV1:
         self.wheel_pos = None
 
         self.active = bool(auto_start)
+        self.arena_mode = "duelo"
         self.flag_targets = (0.0, 0.0)
         self.state = "BUSCA" if self.active else "PARADO"
         now = rospy.Time.now()
@@ -105,7 +106,13 @@ class SumoControllerV1:
             f"/{self.ns}/joint_states", JointState, self.joint_cb, queue_size=1
         )
         rospy.Subscriber("/sumo_arena/command", String, self.arena_cmd_cb, queue_size=10)
+        rospy.Subscriber("/sumo_arena/mode", String, self.mode_cb, queue_size=5)
         rospy.Subscriber(f"/{self.ns}/set_strategy", String, self.strategy_cb, queue_size=5)
+
+    def mode_cb(self, msg: String):
+        self.arena_mode = msg.data.strip().lower()
+        if self.arena_mode == "caixa" and self.ns == "sumo2":
+            self.set_active(False)
 
     def set_flags(self, left_rad: float, right_rad: float, force: bool = False):
         target = (round(float(left_rad), 4), round(float(right_rad), 4))
@@ -150,30 +157,49 @@ class SumoControllerV1:
 
     def arena_cmd_cb(self, msg: String):
         cmd = msg.data.strip().lower()
+        # No modo treino com caixa, o sumo2 fica estacionado fora e desativado
+        if self.arena_mode == "caixa" and self.ns == "sumo2" and cmd in ("start", "resume", "toggle"):
+            self.set_active(False)
+            return
+
         if cmd == "start":
-            self.set_active(True)
+            self.set_active(True, fresh_round=True)
+        elif cmd == "resume":
+            self.set_active(True, fresh_round=False)
         elif cmd in ("pause", "stop"):
             self.set_active(False)
+        elif cmd == "finish":
+            # Quando alguem perde o round, os DOIS robos param imediatamente!
+            self.active = False
+            self.last_seen_dir = 0.0
+            self.turn_accum = 0.0
+            self.pub_vel.publish(Twist())
+            self.set_state("FIM_ROUND")
         elif cmd == "toggle":
-            self.set_active(not self.active)
+            self.set_active(not self.active, fresh_round=not self.active)
         elif cmd == "reset":
             self.set_active(False)
             # Na largada regulamentar (10x10cm), bandeiras voltam levantadas p/ cima!
             self.set_flags(0.0, 0.0, force=True)
 
-    def set_active(self, enable: bool):
+    def set_active(self, enable: bool, fresh_round: bool = True):
         self.active = enable
         self.last_seen_dir = 0.0
         self.turn_accum = 0.0
-        self.opening_done = False
         now = rospy.Time.now()
         if not enable:
             self.pub_vel.publish(Twist())
             self.set_state("PARADO")
         else:
-            self.match_start = now
-            self.last_dodge_time = rospy.Time(0)
-            self.set_state("ABERTURA" if self.strategy in ("arco_flanco", "emboscada") else "BUSCA")
+            if fresh_round:
+                self.opening_done = False
+                self.match_start = now
+                self.last_dodge_time = rospy.Time(0)
+                self.set_state("ABERTURA" if self.strategy in ("arco_flanco", "emboscada") else "BUSCA")
+            else:
+                # Retomando apos pausa no meio do round sem repetir abertura de largada
+                self.opening_done = True
+                self.set_state("BUSCA")
 
     def set_state(self, new_state: str):
         if self.state != new_state:

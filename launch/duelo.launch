@@ -85,4 +85,11 @@
     <param name="auto_start"       value="$(arg auto_start)"/>
     <param name="interactive_keys" value="false"/>
   </node>
+
+  <!-- 6) Arbitro Oficial Automatico (para os 2 robos imediatamente na derrota e soma placar) -->
+  <node name="sumo_referee" pkg="robo_sumo" type="sumo_referee.py" output="screen">
+    <param name="initial_ring" value="$(arg ringue)"/>
+    <param name="initial_mode" value="duelo"/>
+    <param name="auto_start"   value="$(arg auto_start)"/>
+  </node>
 </launch>

@@ -55,59 +55,51 @@ class RobotTelemetry:
 class SumoMonitor:
     def __init__(self):
         self.active_ring = "1"
+        self.mode = "duelo"
+        self.match_status = "AGUARDANDO LARGADA | Placar: SUMO1 [0] x [0] SUMO2"
         self.poses = {}
         self.bots = {
             "sumo1": RobotTelemetry("sumo1"),
             "sumo2": RobotTelemetry("sumo2"),
         }
-        self.winner_banner = ""
 
         rospy.Subscriber("/sumo_arena/active_ring", String, self.ring_cb, queue_size=1)
-        rospy.Subscriber("/sumo_arena/command", String, self.cmd_cb, queue_size=5)
+        rospy.Subscriber("/sumo_arena/mode", String, self.mode_cb, queue_size=1)
+        rospy.Subscriber("/sumo_arena/match_status", String, self.status_cb, queue_size=5)
         rospy.Subscriber("/gazebo/model_states", ModelStates, self.models_cb, queue_size=1)
 
     def ring_cb(self, msg: String):
         if msg.data in RINGS:
             self.active_ring = msg.data
-            self.winner_banner = ""
 
-    def cmd_cb(self, msg: String):
-        if msg.data in ("start", "reset"):
-            self.winner_banner = ""
+    def mode_cb(self, msg: String):
+        self.mode = msg.data.strip().lower()
+
+    def status_cb(self, msg: String):
+        self.match_status = msg.data
 
     def models_cb(self, msg: ModelStates):
-        poses = {}
-        for idx, name in enumerate(msg.name):
-            p = msg.pose[idx].position
-            poses[name] = (p.x, p.y, p.z)
-        self.poses = poses
-
-        # Auto-detecta em qual ringue o sumo1 esta caso trocado sem painel
-        if "sumo1" in poses:
-            sx, sy, _ = poses["sumo1"]
-            best_id = min(
-                RINGS.keys(),
-                key=lambda k: math.hypot(sx - RINGS[k][1], sy - RINGS[k][2]),
-            )
-            if math.hypot(sx - RINGS[best_id][1], sy - RINGS[best_id][2]) < 1.1:
-                self.active_ring = best_id
+        self.poses = {
+            name: (msg.pose[idx].position.x, msg.pose[idx].position.y, msg.pose[idx].position.z)
+            for idx, name in enumerate(msg.name)
+        }
 
     def render(self):
         r_name, cx, cy, r_ext, box_name = RINGS[self.active_ring]
         lines = [
             "\033[2J\033[H======================================================================",
             f"   MONITOR EM TEMPO REAL — ROBO SUMO ROS  |  {r_name} (r_max={r_ext:.3f}m)",
+            f"   {self.match_status}",
             "======================================================================",
         ]
 
-        out_status = {}
-        for bot_name in ("sumo1", "sumo2"):
+        bots_to_show = ("sumo1", "sumo2") if self.mode == "duelo" else ("sumo1",)
+        for bot_name in bots_to_show:
             if bot_name not in self.poses:
                 continue
             x, y, _ = self.poses[bot_name]
             dist_c = math.hypot(x - cx, y - cy)
-            is_out = dist_c > r_ext
-            out_status[bot_name] = is_out
+            is_out = dist_c > (r_ext + 0.035)
             t = self.bots[bot_name]
             ring_tag = "FORA DO RINGUE! [DERROTA]" if is_out else "DENTRO"
             opp_s = " ".join(
@@ -121,31 +113,16 @@ class SumoMonitor:
             lines.append(f"   Borda    : FL={t.border[0]} FR={t.border[1]} RL={t.border[2]} RR={t.border[3]}  |  Bandeiras: Esq={t.flags_deg[0]:4.0f}° Dir={t.flags_deg[1]:4.0f}°")
             lines.append("----------------------------------------------------------------------")
 
-        if "sumo2" not in self.poses and box_name in self.poses:
+        if (self.mode == "caixa" or "sumo2" not in self.poses) and box_name in self.poses:
             bx, by, _ = self.poses[box_name]
             b_dist = math.hypot(bx - cx, by - cy)
-            b_out = b_dist > r_ext
-            out_status[box_name] = b_out
+            b_out = b_dist > (r_ext + 0.040)
             lines.append(
                 f"[{box_name.upper()} (500g)] Pos: ({bx:+.2f}, {by:+.2f}) r={b_dist:.3f}m -> "
                 + ("EXPULSA DO RINGUE! [ALVO DERRUBADO]" if b_out else "DENTRO DO RINGUE")
             )
             lines.append("----------------------------------------------------------------------")
 
-        # Registra primeiro a sair como perdedor do round
-        if not self.winner_banner:
-            if out_status.get("sumo1") and not out_status.get("sumo2", False):
-                if "sumo2" in out_status:
-                    self.winner_banner = "RESULTADO DO ROUND: SUMO2 VENCEU! (sumo1 saiu primeiro)"
-                else:
-                    self.winner_banner = "ALERTA: sumo1 saiu do ringue!"
-            elif out_status.get("sumo2") and not out_status.get("sumo1", False):
-                self.winner_banner = "RESULTADO DO ROUND: SUMO1 VENCEU! (sumo2 saiu primeiro)"
-            elif out_status.get(box_name):
-                self.winner_banner = f"RESULTADO DO TREINO: {box_name} EXPULSA COM SUCESSO!"
-
-        if self.winner_banner:
-            lines.append(f">>> {self.winner_banner}")
         lines.append("(Ctrl+C para fechar o monitor)")
         sys.stdout.write("\n".join(lines) + "\n")
         sys.stdout.flush()
