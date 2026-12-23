@@ -1,0 +1,101 @@
+<launch>
+  <!-- =======================================================================
+       BATALHA DE 6 ROBOS (TODOS CONTRA TODOS) NA PISTA GRANDE (Ø 154 cm)
+       Cada robo nasce num vertice do hexagono (r=0.46 m em torno de 2.60, 0.0)
+       virado para o centro, com sua estrategia e cor de bandeira propria:
+         - sumo_padrao     : padrao      (Bandeira BRANCA)
+         - sumo_matador    : matador     (Bandeira VERMELHA)
+         - sumo_tornado    : tornado     (Bandeira AMARELA)
+         - sumo_arco       : arco_flanco (Bandeira VERDE)
+         - sumo_woodpecker : woodpecker  (Bandeira AZUL)
+         - sumo_emboscada  : emboscada   (Bandeira CINZA)
+       ======================================================================= -->
+  <arg name="gui"        default="true"/>
+  <arg name="auto_start" default="false"/>
+
+  <!-- 1) Inicia Gazebo no mapa preto -->
+  <include file="$(find gazebo_ros)/launch/empty_world.launch">
+    <arg name="world_name"   value="$(find robo_sumo)/worlds/arena_treinos.world"/>
+    <arg name="paused"       value="false"/>
+    <arg name="use_sim_time" value="true"/>
+    <arg name="gui"          value="$(arg gui)"/>
+  </include>
+
+  <!-- 2) Retira a caixa do Ringue 4 (Pista Grande) para deixar o ringue limpo -->
+  <node name="limpa_caixa_batalha6" pkg="rosservice" type="rosservice"
+        args="call --wait /gazebo/set_model_state '{model_state: {model_name: alvo_dojo_4, pose: {position: {x: -8.0, y: 0.0, z: 0.05}, orientation: {w: 1.0}}}}'"/>
+
+  <!-- 3) Spawn dos 6 robos em hexagono (r = 0.46 m, centro x=2.60, y=0.0) -->
+  <!-- 0 deg: (3.060, 0.000), yaw = pi -->
+  <include file="$(find robo_sumo)/launch/spawn_sumo.launch">
+    <arg name="robot_ns"   value="sumo_padrao"/>
+    <arg name="flag_color" value="Gazebo/White"/>
+    <arg name="x" value="3.060"/> <arg name="y" value="0.000"/> <arg name="z" value="0.005"/> <arg name="yaw" value="3.14159"/>
+  </include>
+
+  <!-- 60 deg: (2.830, +0.398), yaw = -2.0944 -->
+  <include file="$(find robo_sumo)/launch/spawn_sumo.launch">
+    <arg name="robot_ns"   value="sumo_matador"/>
+    <arg name="flag_color" value="Gazebo/Red"/>
+    <arg name="x" value="2.830"/> <arg name="y" value="0.398"/> <arg name="z" value="0.005"/> <arg name="yaw" value="-2.09440"/>
+  </include>
+
+  <!-- 120 deg: (2.370, +0.398), yaw = -1.0472 -->
+  <include file="$(find robo_sumo)/launch/spawn_sumo.launch">
+    <arg name="robot_ns"   value="sumo_tornado"/>
+    <arg name="flag_color" value="Gazebo/Yellow"/>
+    <arg name="x" value="2.370"/> <arg name="y" value="0.398"/> <arg name="z" value="0.005"/> <arg name="yaw" value="-1.04720"/>
+  </include>
+
+  <!-- 180 deg: (2.140, 0.000), yaw = 0.0 -->
+  <include file="$(find robo_sumo)/launch/spawn_sumo.launch">
+    <arg name="robot_ns"   value="sumo_arco"/>
+    <arg name="flag_color" value="Gazebo/Green"/>
+    <arg name="x" value="2.140"/> <arg name="y" value="0.000"/> <arg name="z" value="0.005"/> <arg name="yaw" value="0.00000"/>
+  </include>
+
+  <!-- 240 deg: (2.370, -0.398), yaw = +1.0472 -->
+  <include file="$(find robo_sumo)/launch/spawn_sumo.launch">
+    <arg name="robot_ns"   value="sumo_woodpecker"/>
+    <arg name="flag_color" value="Gazebo/Blue"/>
+    <arg name="x" value="2.370"/> <arg name="y" value="-0.398"/> <arg name="z" value="0.005"/> <arg name="yaw" value="1.04720"/>
+  </include>
+
+  <!-- 300 deg: (2.830, -0.398), yaw = +2.0944 -->
+  <include file="$(find robo_sumo)/launch/spawn_sumo.launch">
+    <arg name="robot_ns"   value="sumo_emboscada"/>
+    <arg name="flag_color" value="Gazebo/Grey"/>
+    <arg name="x" value="2.830"/> <arg name="y" value="-0.398"/> <arg name="z" value="0.005"/> <arg name="yaw" value="2.09440"/>
+  </include>
+
+  <!-- 4) Controladores individuais (cada um com sua estrategia) -->
+  <node name="ctrl_padrao" pkg="robo_sumo" type="sumo_controller_v1.py" output="screen">
+    <param name="robot_ns" value="sumo_padrao"/>     <param name="strategy" value="padrao"/>
+    <param name="auto_start" value="$(arg auto_start)"/> <param name="interactive_keys" value="false"/>
+  </node>
+
+  <node name="ctrl_matador" pkg="robo_sumo" type="sumo_controller_v1.py" output="screen">
+    <param name="robot_ns" value="sumo_matador"/>    <param name="strategy" value="matador"/>
+    <param name="auto_start" value="$(arg auto_start)"/> <param name="interactive_keys" value="false"/>
+  </node>
+
+  <node name="ctrl_tornado" pkg="robo_sumo" type="sumo_controller_v1.py" output="screen">
+    <param name="robot_ns" value="sumo_tornado"/>    <param name="strategy" value="tornado"/>
+    <param name="auto_start" value="$(arg auto_start)"/> <param name="interactive_keys" value="false"/>
+  </node>
+
+  <node name="ctrl_arco" pkg="robo_sumo" type="sumo_controller_v1.py" output="screen">
+    <param name="robot_ns" value="sumo_arco"/>       <param name="strategy" value="arco_flanco"/>
+    <param name="auto_start" value="$(arg auto_start)"/> <param name="interactive_keys" value="false"/>
+  </node>
+
+  <node name="ctrl_woodpecker" pkg="robo_sumo" type="sumo_controller_v1.py" output="screen">
+    <param name="robot_ns" value="sumo_woodpecker"/> <param name="strategy" value="woodpecker"/>
+    <param name="auto_start" value="$(arg auto_start)"/> <param name="interactive_keys" value="false"/>
+  </node>
+
+  <node name="ctrl_emboscada" pkg="robo_sumo" type="sumo_controller_v1.py" output="screen">
+    <param name="robot_ns" value="sumo_emboscada"/>  <param name="strategy" value="emboscada"/>
+    <param name="auto_start" value="$(arg auto_start)"/> <param name="interactive_keys" value="false"/>
+  </node>
+</launch>

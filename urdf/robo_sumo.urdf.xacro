@@ -1,8 +1,9 @@
 <?xml version="1.0"?>
 <robot name="robo_sumo" xmlns:xacro="http://www.ros.org/wiki/xacro">
 
-  <!-- Namespace para suportar 1 ou 2 robos lutando na mesma arena -->
+  <!-- Namespace para suportar 1, 2 ou 6 robos lutando na mesma arena -->
   <xacro:arg name="robot_ns" default="sumo1"/>
+  <xacro:arg name="flag_color" default="Gazebo/White"/>
   <xacro:property name="ns" value="$(arg robot_ns)"/>
   <xacro:property name="M_PI" value="3.1415926535897931"/>
 
@@ -281,7 +282,7 @@
     </joint>
 
     <gazebo reference="bandeira_${prefix}">
-      <material>Gazebo/White</material>
+      <material>$(arg flag_color)</material>
       <mu1>0.2</mu1>
       <mu2>0.2</mu2>
     </gazebo>

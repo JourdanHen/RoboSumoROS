@@ -106,6 +106,7 @@ class SumoControllerV1:
             f"/{self.ns}/joint_states", JointState, self.joint_cb, queue_size=1
         )
         rospy.Subscriber("/sumo_arena/command", String, self.arena_cmd_cb, queue_size=10)
+        rospy.Subscriber(f"/{self.ns}/ctrl_cmd", String, self.arena_cmd_cb, queue_size=10)
         rospy.Subscriber("/sumo_arena/mode", String, self.mode_cb, queue_size=5)
         rospy.Subscriber(f"/{self.ns}/set_strategy", String, self.strategy_cb, queue_size=5)
 

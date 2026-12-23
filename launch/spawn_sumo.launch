@@ -1,14 +1,15 @@
 <launch>
-  <arg name="robot_ns" default="sumo1"/>
-  <arg name="x"        default="-0.12"/>
-  <arg name="y"        default="0.0"/>
-  <arg name="z"        default="0.005"/>
-  <arg name="yaw"      default="0.0"/>
+  <arg name="robot_ns"   default="sumo1"/>
+  <arg name="flag_color" default="Gazebo/White"/>
+  <arg name="x"          default="-0.12"/>
+  <arg name="y"          default="0.0"/>
+  <arg name="z"          default="0.005"/>
+  <arg name="yaw"        default="0.0"/>
 
   <group ns="$(arg robot_ns)">
-    <!-- 1) URDF/Xacro parametrizado com o namespace do robo -->
+    <!-- 1) URDF/Xacro parametrizado com o namespace e cor das bandeiras -->
     <param name="robot_description"
-           command="$(find xacro)/xacro '$(find robo_sumo)/urdf/robo_sumo.urdf.xacro' robot_ns:=$(arg robot_ns)"/>
+           command="$(find xacro)/xacro '$(find robo_sumo)/urdf/robo_sumo.urdf.xacro' robot_ns:=$(arg robot_ns) flag_color:=$(arg flag_color)"/>
 
     <!-- 2) Configuracao dos controladores de rodas e bandeiras -->
     <rosparam file="$(find robo_sumo)/config/controllers.yaml" command="load"/>

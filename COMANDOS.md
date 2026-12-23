@@ -62,6 +62,32 @@ A arquitetura foi dividida em **3 papéis independentes** para que os logs não 
   rosrun robo_sumo sumo_monitor.py
   ```
 
+### Cenário C — Batalha de 6 Robôs (Todos Contra Todos) na Pista Grande (`Ø 154 cm`)
+
+Modo independente que **não altera o fluxo de 2 robôs**: posiciona os **6 robôs em hexágono** no Ringue 4 Grande, cada um com uma das 6 estratégias e uma cor de bandeira diferente:
+- **Branco** (`sumo_padrao`) → `padrao`
+- **Vermelho** (`sumo_matador`) → `matador`
+- **Amarelo** (`sumo_tornado`) → `tornado`
+- **Verde** (`sumo_arco`) → `arco_flanco`
+- **Azul** (`sumo_woodpecker`) → `woodpecker`
+- **Cinza** (`sumo_emboscada`) → `emboscada`
+
+- **Terminal 1 — Abre o Gazebo com os 6 robôs coloridos prontos no hexágono:**
+  ```bash
+  roslaunch robo_sumo batalha_6.launch
+  ```
+- **Terminal 2 — Abre o Painel + Árbitro Exclusivo da Batalha de 6 Robôs (controle + tabela de eliminações e vitórias):**
+  ```bash
+  rosrun robo_sumo sumo_batalha6.py
+  ```
+  - **`s`**: Largada simultânea dos 6 robôs (ou retoma se pausado).
+  - **`c`**: Contagem regressiva oficial de `5 segundos` → largada dos 6.
+  - **`p`**: Pausa todos os 6 robôs.
+  - **`r`**: Reseta os 6 no hexágono com bandeiras erguidas.
+  - **`e`**: **Embaralha** as posições dos 6 robôs nos vértices do hexágono (teste justo sem viés de posição!).
+  - **`z`**: Zera o ranking de vitórias.
+  - *(Cada robô que sai do ringue é parado individualmente na hora; quando restar apenas 1 sobrevivente, ele é coroado campeão e para automaticamente!)*
+
 ---
 
 ## 2. Referência de Todos os Comandos `roslaunch`
@@ -120,7 +146,8 @@ roslaunch robo_sumo gazebo.launch mapa:=pista
 
 | Comando | O que faz | O que ativa / Tópicos utilizados |
 |---------|-----------|----------------------------------|
-| `rosrun robo_sumo sumo_arena.py` | **Central Completa de Controle da Arena (Menu Interativo)** — escolhe estratégia `1..6` de cada robô (`e`/`t`), troca pista (`1..4`), alterna `2 Robôs ↔ Caixa 500g` (`m`), pausa/retoma (`p`/`s`), contagem 5s (`c`), reseta (`r`) e zera placar (`z`). | Publica em `/sumo_arena/command`, `/sumo_arena/active_ring`, `/sumo_arena/mode`, `/sumo1/set_strategy`, `/sumo2/set_strategy` e chama `/gazebo/set_model_state`. |
+| `rosrun robo_sumo sumo_arena.py` | **Central Completa de Controle da Arena (Menu Interativo — 1 ou 2 Robôs)** — escolhe estratégia `1..6` de cada robô (`e`/`t`), troca pista (`1..4`), alterna `2 Robôs ↔ Caixa 500g` (`m`), pausa/retoma (`p`/`s`), contagem 5s (`c`), reseta (`r`) e zera placar (`z`). | Publica em `/sumo_arena/command`, `/sumo_arena/active_ring`, `/sumo_arena/mode`, `/sumo1/set_strategy`, `/sumo2/set_strategy` e chama `/gazebo/set_model_state`. |
+| `rosrun robo_sumo sumo_batalha6.py` | **Painel + Árbitro da Batalha de 6 Robôs** — controla a largada simultânea dos 6, para individualmente quem sair do ringue, coroa o último sobrevivente, mantém ranking de vitórias e embaralha o hexágono (`e`). | Controla `sumo_padrao`, `sumo_matador`, `sumo_tornado`, `sumo_arco`, `sumo_woodpecker` e `sumo_emboscada` via `/<ns>/ctrl_cmd` e `/sumo_arena/command`. |
 | `rosrun robo_sumo sumo_monitor.py` | **Monitor em Tempo Real (Dashboard em outro terminal)** — mostra placar oficial, estratégia ativa, estado da FSM, sensores de oponente/borda e vencedor do round. | Apenas leitura (`/sumo_arena/match_status`, `/gazebo/model_states`, `/<ns>/active_strategy`, `/<ns>/controller_state`, sensores). |
 | `rosrun robo_sumo sumo_referee.py` | *(Automático nos launches)* **Árbitro Oficial da Partida** — detecta saída do ringue a `30 Hz`, **para imediatamente os dois robôs (`FIM_ROUND`)** na derrota e contabiliza o placar. | Lê `/gazebo/model_states` e publica `"finish"` em `/sumo_arena/command` + placar em `/sumo_arena/match_status`. |
 | `rosrun robo_sumo sumo_controller_v1.py` | **Controlador Convencional — Modo 1** (busca lenta `0,20 m/s`, recuo + giro de `150°` na borda, alinhamento central e ataque total `0,68 m/s`). Aceita `_robot_ns:=sumo1` ou `sumo2`. | Lê `/<ns>/opponent_sensors`, `/<ns>/border_sensors`, `/<ns>/joint_states` e `/sumo_arena/command`; publica `/<ns>/cmd_vel` e `/<ns>/controller_state`. |
