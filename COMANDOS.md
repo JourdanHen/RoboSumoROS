@@ -83,10 +83,48 @@ Modo independente que **não altera o fluxo de 2 robôs**: posiciona os **6 rob�
   - **`s`**: Largada simultânea dos 6 robôs (ou retoma se pausado).
   - **`c`**: Contagem regressiva oficial de `5 segundos` → largada dos 6.
   - **`p`**: Pausa todos os 6 robôs.
-  - **`r`**: Reseta os 6 no hexágono com bandeiras erguidas.
-  - **`e`**: **Embaralha** as posições dos 6 robôs nos vértices do hexágono (teste justo sem viés de posição!).
+  - **`r`**: Reseta os 6 robôs em **posições e ângulos aleatórios** espalhados pelo ringue grande (com bandeiras erguidas).
+  - **`h`**: Reseta os 6 no hexágono simétrico clássico.
   - **`z`**: Zera o ranking de vitórias.
   - *(Cada robô que sai do ringue é parado individualmente na hora; quando restar apenas 1 sobrevivente, ele é coroado campeão e para automaticamente!)*
+
+---
+
+### Cenário D — Fase 3: Treinamento de IA (Reinforcement Learning / PPO) e Duelo IA vs. Convencional
+
+#### 1. Treinar a IA em Currículo (Etapa 1 Caixa no Ringue `Ø 55 cm` → Etapa 2 Contra 6 Estratégias no Ringue `Ø 154 cm`)
+- **Terminal 1 — Sobe o Gazebo em modo Turbo *headless* (clock destravado, sem janela 3D):**
+  ```bash
+  roslaunch robo_sumo treino_rl.launch
+  ```
+  *(Se quiser assistir à IA treinando ao vivo no Gazebo, passe `gui:=true`).*
+
+- **Terminal 2 — Inicia o treinamento PPO (`stable-baselines3`):**
+  ```bash
+  # Treino completo em currículo (Etapa 1 caixa 20k passos -> Etapa 2 combate 40k passos com transfer learning):
+  python3 ~/catkin_ws/src/robo_sumo/rl/train_ppo.py --stage full --steps 20000 --steps_combate 40000
+
+  # Ou rodar apenas a Etapa 1 (caixa 500g no menor ringue Ø 55 cm, posições sempre aleatórias):
+  python3 ~/catkin_ws/src/robo_sumo/rl/train_ppo.py --stage caixa --steps 20000
+
+  # Ou continuar a partir de um modelo salvo na Etapa 2 (6 estratégias no maior ringue Ø 154 cm):
+  python3 ~/catkin_ws/src/robo_sumo/rl/train_ppo.py --stage combate --steps 40000 --resume ~/catkin_ws/src/robo_sumo/rl/models/ppo_caixa_final.zip
+  ```
+  - **O que faz:** Treina a rede neural `MlpPolicy [128, 128]` recebendo os **13 valores reais dos sensores** (`5` distâncias, `4` bordas, `2` bandeiras, `v/ω` anteriores) e comandando continuamente `[v, ω, bandeira_esq, bandeira_dir]`. Salva checkpoints automáticos e o modelo final em `rl/models/ppo_sumo_latest.zip`.
+
+#### 2. Assistir Duelo ao Vivo: Controlador IA (PPO) vs. Controlador Convencional
+- **Terminal 1 — Sobe `sumo1` (IA PPO — Bandeira Azul) vs `sumo2` (Estratégia Convencional — Bandeira Vermelha):**
+  ```bash
+  roslaunch robo_sumo duelo_ml.launch est2:=matador
+  ```
+- **Terminal 2 — Central da Arena (mesmo painel: `s` larga juntos, `t` troca estratégia do convencional, `r` reseta aleatório, `1..4` muda de pista):**
+  ```bash
+  rosrun robo_sumo sumo_arena.py
+  ```
+- **Terminal 3 — Monitor de Telemetria e Placar:**
+  ```bash
+  rosrun robo_sumo sumo_monitor.py
+  ```
 
 ---
 
@@ -150,6 +188,7 @@ roslaunch robo_sumo gazebo.launch mapa:=pista
 | `rosrun robo_sumo sumo_batalha6.py` | **Painel + Árbitro da Batalha de 6 Robôs** — controla a largada simultânea dos 6, para individualmente quem sair do ringue, coroa o último sobrevivente, mantém ranking de vitórias e embaralha o hexágono (`e`). | Controla `sumo_padrao`, `sumo_matador`, `sumo_tornado`, `sumo_arco`, `sumo_woodpecker` e `sumo_emboscada` via `/<ns>/ctrl_cmd` e `/sumo_arena/command`. |
 | `rosrun robo_sumo sumo_monitor.py` | **Monitor em Tempo Real (Dashboard em outro terminal)** — mostra placar oficial, estratégia ativa, estado da FSM, sensores de oponente/borda e vencedor do round. | Apenas leitura (`/sumo_arena/match_status`, `/gazebo/model_states`, `/<ns>/active_strategy`, `/<ns>/controller_state`, sensores). |
 | `rosrun robo_sumo sumo_referee.py` | *(Automático nos launches)* **Árbitro Oficial da Partida** — detecta saída do ringue a `30 Hz`, **para imediatamente os dois robôs (`FIM_ROUND`)** na derrota e contabiliza o placar. | Lê `/gazebo/model_states` e publica `"finish"` em `/sumo_arena/command` + placar em `/sumo_arena/match_status`. |
+| `rosrun robo_sumo sumo_controller_ml.py` | **Controlador de Machine Learning (Inferência PPO)** — carrega `rl/models/ppo_sumo_latest.zip` e controla velocidades + 2 bandeiras a `20 Hz` plug-and-play com `sumo_arena.py` e `sumo_monitor.py`. | Lê `/<ns>/opponent_sensors`, `/<ns>/border_sensors`, `/<ns>/joint_states`, `/sumo_arena/command`; publica `/<ns>/cmd_vel`, `/<ns>/flags/*` e `/<ns>/active_strategy` (`ml_ppo`). |
 | `rosrun robo_sumo sumo_controller_v1.py` | **Controlador Convencional — Modo 1** (busca lenta `0,20 m/s`, recuo + giro de `150°` na borda, alinhamento central e ataque total `0,68 m/s`). Aceita `_robot_ns:=sumo1` ou `sumo2`. | Lê `/<ns>/opponent_sensors`, `/<ns>/border_sensors`, `/<ns>/joint_states` e `/sumo_arena/command`; publica `/<ns>/cmd_vel` e `/<ns>/controller_state`. |
 | `rosrun robo_sumo sumo_teleop_test.py` | **Controle Manual pelo Teclado (`WASD`)** — permite dirigir um robô manualmente e testar cada bandeira separadamente (`1`, `2`, `Espaço`). Aceita `_robot_ns:=sumo2` para dirigir o robô 2! | Publica `/<ns>/cmd_vel`, `/<ns>/flags/left` e `/<ns>/flags/right`. |
 | `rosrun robo_sumo sumo_drive_controller.py` | *(Automático no launch)* Converte `/cmd_vel` na velocidade angular das rodas e controla o ângulo `[0, 90°]` dos servos das bandeiras. | Publica nos `JointVelocityController` das rodas e `JointPositionController` das bandeiras. |

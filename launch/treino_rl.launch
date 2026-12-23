@@ -1,0 +1,37 @@
+<launch>
+  <!-- =======================================================================
+       AMBIENTE DE TREINO RL (FASE 3 — PPO)
+       Por padrao roda headless (gui:=false) em velocidade destravada.
+       Passe gui:=true caso queira assistir a IA treinando ao vivo.
+       ======================================================================= -->
+  <arg name="gui" default="false"/>
+
+  <include file="$(find gazebo_ros)/launch/empty_world.launch">
+    <arg name="world_name"   value="$(find robo_sumo)/worlds/arena_rl_turbo.world"/>
+    <arg name="paused"       value="false"/>
+    <arg name="use_sim_time" value="true"/>
+    <arg name="gui"          value="$(arg gui)"/>
+  </include>
+
+  <!-- sumo1: Agente de Machine Learning (Bandeira AZUL) -->
+  <include file="$(find robo_sumo)/launch/spawn_sumo.launch">
+    <arg name="robot_ns"   value="sumo1"/>
+    <arg name="flag_color" value="Gazebo/Blue"/>
+    <arg name="x" value="-0.08"/> <arg name="y" value="2.20"/> <arg name="z" value="0.005"/> <arg name="yaw" value="0.0"/>
+  </include>
+
+  <!-- sumo2: Sparring Convencional (Bandeira VERMELHA — sorteia entre as 6 estrategias) -->
+  <include file="$(find robo_sumo)/launch/spawn_sumo.launch">
+    <arg name="robot_ns"   value="sumo2"/>
+    <arg name="flag_color" value="Gazebo/Red"/>
+    <arg name="x" value="-8.0"/> <arg name="y" value="0.0"/> <arg name="z" value="0.005"/> <arg name="yaw" value="3.14159"/>
+  </include>
+
+  <!-- Controlador do sparring sumo2 (comandado pelo rl/env_sumo.py a cada episodio) -->
+  <node name="controller_sumo2" pkg="robo_sumo" type="sumo_controller_v1.py" output="screen">
+    <param name="robot_ns"         value="sumo2"/>
+    <param name="strategy"         value="padrao"/>
+    <param name="auto_start"       value="false"/>
+    <param name="interactive_keys" value="false"/>
+  </node>
+</launch>

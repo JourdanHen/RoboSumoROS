@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import math
+import random
 import select
 import sys
 import termios
@@ -116,12 +117,27 @@ class SumoArenaPanel:
         except rospy.ServiceException:
             pass
 
+    def sample_disk_point(self, cx: float, cy: float, r_max: float, half: str = "any"):
+        """Sorteia (x, y) uniforme dentro do circulo (ou na metade 'left'/'right')."""
+        for _ in range(100):
+            r = r_max * math.sqrt(random.random())
+            ang = random.uniform(0.0, 2.0 * math.pi)
+            x = cx + r * math.cos(ang)
+            y = cy + r * math.sin(ang)
+            if half == "left" and x > cx - 0.065:
+                continue
+            if half == "right" and x < cx + 0.065:
+                continue
+            return x, y
+        return cx + (-0.12 if half == "left" else 0.12), cy
+
     def setup_ring(self, ring_id: str):
         if ring_id not in RINGS:
             return
         self.current_ring = ring_id
         self.is_paused_mid_round = False
-        _label, cx, cy, _rext, offset, box_name, bx, by = RINGS[ring_id]
+        _label, cx, cy, r_ext, _offset, box_name, _bx, _by = RINGS[ring_id]
+        r_safe = max(0.10, r_ext - 0.115)  # Mantem margem segura da faixa branca (2.5cm + chassi)
 
         self.pub_cmd.publish(String("reset"))
         self.pub_ring.publish(String(ring_id))
@@ -129,13 +145,27 @@ class SumoArenaPanel:
 
         if self.mode == "duelo" and "sumo2" in self.models_present:
             self.move_model(box_name, -8.0, float(ring_id) * 0.5, 0.05, 0.0)
-            self.move_model("sumo1", cx - offset, cy, 0.004, 0.0)
-            self.move_model("sumo2", cx + offset, cy, 0.004, math.pi)
+            # Cada robo nasce em posicao aleatoria dentro da sua propria metade do ringue
+            x1, y1 = self.sample_disk_point(cx, cy, r_safe, half="left")
+            x2, y2 = self.sample_disk_point(cx, cy, r_safe, half="right")
+            yaw1 = random.uniform(-math.pi / 2.0, math.pi / 2.0)
+            yaw2 = math.pi + random.uniform(-math.pi / 2.0, math.pi / 2.0)
+            self.move_model("sumo1", x1, y1, 0.004, yaw1)
+            self.move_model("sumo2", x2, y2, 0.004, yaw2)
         else:
             if "sumo2" in self.models_present:
                 self.move_model("sumo2", -9.0, -2.0, 0.004, 0.0)
-            self.move_model("sumo1", cx - offset, cy, 0.004, 0.0)
-            self.move_model(box_name, bx, by, 0.052, 0.0)
+            # Robo e caixa de 500g em posicoes aleatorias no ringue (sem sobreposicao)
+            x1, y1 = self.sample_disk_point(cx, cy, r_safe, half="any")
+            bx, by = x1, y1
+            for _ in range(100):
+                tx, ty = self.sample_disk_point(cx, cy, r_safe, half="any")
+                if math.hypot(tx - x1, ty - y1) >= 0.18:
+                    bx, by = tx, ty
+                    break
+            yaw1 = random.uniform(-math.pi, math.pi)
+            self.move_model("sumo1", x1, y1, 0.004, yaw1)
+            self.move_model(box_name, bx, by, 0.052, random.uniform(0.0, math.pi))
         self.dirty = True
 
     def toggle_mode(self):

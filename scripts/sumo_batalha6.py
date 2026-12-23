@@ -110,32 +110,43 @@ class BattleRoyale6Panel:
         if changed:
             self.dirty = True
 
-    def reset_hexagon(self, shuffle: bool = False):
+    def reset_arena(self, random_positions: bool = True):
         self.round_live = False
         self.paused_mid = False
         self.eliminated.clear()
         self.pub_all.publish(String("reset"))
         rospy.sleep(0.08)
 
-        if shuffle:
-            random.shuffle(self.order)
-
         # Garante caixa fora da pista grande
         self.move_model("alvo_dojo_4", -8.0, 0.0, 0.05, 0.0)
 
-        for slot_idx, roster_idx in enumerate(self.order):
-            ns, _, _ = ROSTER[roster_idx]
-            ang = slot_idx * (math.pi / 3.0)
-            x = RING_CX + SPAWN_R * math.cos(ang)
-            y = RING_CY + SPAWN_R * math.sin(ang)
-            yaw = math.atan2(RING_CY - y, RING_CX - x)
-            self.move_model(ns, x, y, 0.005, yaw)
-
-        self.status_banner = (
-            "POSICOES EMBARALHADAS NO HEXAGONO! Aperte 's' para largar."
-            if shuffle
-            else "6 ROBOS RESETADOS NO HEXAGONO (bandeiras erguidas). Aperte 's'!"
-        )
+        if random_positions:
+            # Posiciona os 6 robos aleatoriamente por todo o ringue grande (distancia minima 0.24m)
+            r_safe = RING_R_EXT - 0.14
+            placed = []
+            for ns, _, _ in ROSTER:
+                chosen = (RING_CX, RING_CY)
+                for _ in range(200):
+                    r = r_safe * math.sqrt(random.random())
+                    ang = random.uniform(0.0, 2.0 * math.pi)
+                    x = RING_CX + r * math.cos(ang)
+                    y = RING_CY + r * math.sin(ang)
+                    if all(math.hypot(x - px, y - py) >= 0.24 for px, py in placed):
+                        chosen = (x, y)
+                        break
+                placed.append(chosen)
+                yaw = random.uniform(-math.pi, math.pi)
+                self.move_model(ns, chosen[0], chosen[1], 0.005, yaw)
+            self.status_banner = "6 ROBOS EM POSICOES ALEATORIAS NO RINGUE! Aperte 's' para largar."
+        else:
+            for slot_idx, roster_idx in enumerate(self.order):
+                ns, _, _ = ROSTER[roster_idx]
+                ang = slot_idx * (math.pi / 3.0)
+                x = RING_CX + SPAWN_R * math.cos(ang)
+                y = RING_CY + SPAWN_R * math.sin(ang)
+                yaw = math.atan2(RING_CY - y, RING_CX - x)
+                self.move_model(ns, x, y, 0.005, yaw)
+            self.status_banner = "6 ROBOS NO HEXAGONO SIMETRICO (bandeiras erguidas). Aperte 's'!"
         self.dirty = True
 
     def move_model(self, name: str, x: float, y: float, z: float, yaw: float):
@@ -186,8 +197,8 @@ class BattleRoyale6Panel:
         lines.extend([
             "============================================================================",
             f"  s : {start_lbl:34s} p : Pausar todos os 6",
-            "  c : Contagem 5s -> Largada oficial     r : Resetar os 6 no hexagono",
-            "  e : Embaralhar posicoes no hexagono    z : Zerar ranking de vitorias",
+            "  c : Contagem 5s -> Largada oficial     r : Resetar em posicoes ALEATORIAS",
+            "  h : Resetar em hexagono simetrico      z : Zerar ranking de vitorias",
             "  q : Pausar todos e sair",
             "============================================================================",
         ])
@@ -220,7 +231,7 @@ def main():
                 k = sys.stdin.read(1).lower()
                 if k == "s":
                     if len(panel.eliminated) >= 5:
-                        panel.reset_hexagon(shuffle=False)
+                        panel.reset_arena(random_positions=True)
                     cmd = "resume" if panel.paused_mid else "start"
                     panel.paused_mid = False
                     panel.round_live = True
@@ -252,9 +263,9 @@ def main():
                     panel.status_banner = "BATALHA PAUSADA (aperte 's' p/ retomar ou 'r' p/ resetar)"
                     panel.dirty = True
                 elif k == "r":
-                    panel.reset_hexagon(shuffle=False)
-                elif k == "e":
-                    panel.reset_hexagon(shuffle=True)
+                    panel.reset_arena(random_positions=True)
+                elif k == "h":
+                    panel.reset_arena(random_positions=False)
                 elif k == "z":
                     panel.wins = {ns: 0 for ns, _, _ in ROSTER}
                     panel.status_banner = "Ranking de vitorias zerado!"

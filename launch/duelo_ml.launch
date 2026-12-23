@@ -1,0 +1,76 @@
+<launch>
+  <!-- =======================================================================
+       DUELO IA (PPO) vs CONTROLADOR CONVENCIONAL
+       - sumo1 (Bandeira AZUL)     = Agente Machine Learning (sumo_controller_ml.py)
+       - sumo2 (Bandeira VERMELHA) = Estrategia Convencional escolhida (est2)
+       Funciona normalmente com sumo_arena.py e sumo_monitor.py!
+       ======================================================================= -->
+  <arg name="gui"        default="true"/>
+  <arg name="ringue"     default="4"/>
+  <arg name="est2"       default="matador"/>
+  <arg name="model_path" default="$(find robo_sumo)/rl/models/ppo_sumo_latest.zip"/>
+  <arg name="auto_start" default="false"/>
+
+  <arg name="s1_x" value="2.34"  if="$(eval str(arg('ringue')) == '4')"/>
+  <arg name="s1_y" value="0.00"  if="$(eval str(arg('ringue')) == '4')"/>
+  <arg name="s2_x" value="2.86"  if="$(eval str(arg('ringue')) == '4')"/>
+  <arg name="s2_y" value="0.00"  if="$(eval str(arg('ringue')) == '4')"/>
+
+  <arg name="s1_x" value="-0.14" if="$(eval str(arg('ringue')) == '1')"/>
+  <arg name="s1_y" value="0.00"  if="$(eval str(arg('ringue')) == '1')"/>
+  <arg name="s2_x" value="0.14"  if="$(eval str(arg('ringue')) == '1')"/>
+  <arg name="s2_y" value="0.00"  if="$(eval str(arg('ringue')) == '1')"/>
+
+  <arg name="s1_x" value="-0.10" if="$(eval str(arg('ringue')) == '2')"/>
+  <arg name="s1_y" value="2.20"  if="$(eval str(arg('ringue')) == '2')"/>
+  <arg name="s2_x" value="0.10"  if="$(eval str(arg('ringue')) == '2')"/>
+  <arg name="s2_y" value="2.20"  if="$(eval str(arg('ringue')) == '2')"/>
+
+  <arg name="s1_x" value="-0.18" if="$(eval str(arg('ringue')) == '3')"/>
+  <arg name="s1_y" value="-2.30" if="$(eval str(arg('ringue')) == '3')"/>
+  <arg name="s2_x" value="0.18"  if="$(eval str(arg('ringue')) == '3')"/>
+  <arg name="s2_y" value="-2.30" if="$(eval str(arg('ringue')) == '3')"/>
+
+  <include file="$(find gazebo_ros)/launch/empty_world.launch">
+    <arg name="world_name"   value="$(find robo_sumo)/worlds/arena_treinos.world"/>
+    <arg name="paused"       value="false"/>
+    <arg name="use_sim_time" value="true"/>
+    <arg name="gui"          value="$(arg gui)"/>
+  </include>
+
+  <include file="$(find robo_sumo)/launch/spawn_sumo.launch">
+    <arg name="robot_ns"   value="sumo1"/>
+    <arg name="flag_color" value="Gazebo/Blue"/>
+    <arg name="x" value="$(arg s1_x)"/> <arg name="y" value="$(arg s1_y)"/> <arg name="z" value="0.005"/> <arg name="yaw" value="0.0"/>
+  </include>
+
+  <include file="$(find robo_sumo)/launch/spawn_sumo.launch">
+    <arg name="robot_ns"   value="sumo2"/>
+    <arg name="flag_color" value="Gazebo/Red"/>
+    <arg name="x" value="$(arg s2_x)"/> <arg name="y" value="$(arg s2_y)"/> <arg name="z" value="0.005"/> <arg name="yaw" value="3.14159265"/>
+  </include>
+
+  <node name="limpa_caixa_duelo_ml" pkg="rosservice" type="rosservice"
+        args="call --wait /gazebo/set_model_state '{model_state: {model_name: alvo_dojo_$(arg ringue), pose: {position: {x: -8.0, y: 0.0, z: 0.05}, orientation: {w: 1.0}}}}'"/>
+
+  <!-- Controlador ML (PPO) no sumo1 -->
+  <node name="controller_sumo1_ml" pkg="robo_sumo" type="sumo_controller_ml.py" output="screen">
+    <param name="robot_ns"   value="sumo1"/>
+    <param name="model_path" value="$(arg model_path)"/>
+    <param name="auto_start" value="$(arg auto_start)"/>
+  </node>
+
+  <!-- Controlador Convencional no sumo2 -->
+  <node name="controller_sumo2" pkg="robo_sumo" type="sumo_controller_v1.py" output="screen">
+    <param name="robot_ns"         value="sumo2"/>
+    <param name="strategy"         value="$(arg est2)"/>
+    <param name="auto_start"       value="$(arg auto_start)"/>
+    <param name="interactive_keys" value="false"/>
+  </node>
+
+  <node name="sumo_referee" pkg="robo_sumo" type="sumo_referee.py" output="screen">
+    <param name="initial_ring" value="$(arg ringue)"/>
+    <param name="initial_mode" value="duelo"/>
+    <param name="auto_start"   value="$(arg auto_start)"/>
+  </node>
+</launch>

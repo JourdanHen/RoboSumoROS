@@ -19,6 +19,7 @@ include_directories(
 catkin_install_python(PROGRAMS
   scripts/sumo_arena.py
   scripts/sumo_batalha6.py
+  scripts/sumo_controller_ml.py
   scripts/sumo_controller_v1.py
   scripts/sumo_drive_controller.py
   scripts/sumo_monitor.py
