@@ -104,19 +104,24 @@ def main():
     parser = argparse.ArgumentParser(description="Treino PPO em Curriculo — RoboSumoROS")
     parser.add_argument(
         "--stage",
-        choices=["caixa", "combate", "full"],
+        choices=["caixa", "caixa_55", "caixa_77", "caixa_105", "caixa_154", "combate", "full", "curriculo_4ringues"],
         default="caixa",
-        help="Etapa do curriculo: 'caixa' (ringue 55cm), 'combate' (ringue 154cm vs 6 estrategias) ou 'full' (ambas).",
+        help="Etapa do curriculo ('curriculo_4ringues' roda caixa nos 4 ringues do menor p/ maior + combate).",
     )
-    parser.add_argument("--steps", type=int, default=20000, help="Passos de treino (para 'caixa' ou 'combate').")
-    parser.add_argument("--steps_combate", type=int, default=40000, help="Passos da etapa 'combate' quando --stage full.")
+    parser.add_argument("--steps", type=int, default=20000, help="Passos por etapa de caixa (ou etapa unica).")
+    parser.add_argument("--steps_combate", type=int, default=80000, help="Passos da etapa 'combate' no modo 'full' ou 'curriculo_4ringues'.")
     parser.add_argument("--resume", type=str, default="", help="Caminho para modelo .zip existente para transfer learning.")
     parser.add_argument("--save_dir", type=str, default=os.path.join(SCRIPT_DIR, "models"), help="Pasta de checkpoints.")
     parser.add_argument("--device", type=str, default="cpu", help="cpu | cuda | auto (cpu e otimo p/ MLP 128x128).")
     args = parser.parse_args()
 
-    if args.stage == "full":
-        stage1_model = run_stage("caixa", args.steps, args.save_dir, args.resume, args.device)
+    if args.stage == "curriculo_4ringues":
+        prev = args.resume
+        for st in ("caixa_55", "caixa_77", "caixa_105", "caixa_154"):
+            prev = run_stage(st, args.steps, args.save_dir, prev, args.device)
+        run_stage("combate", args.steps_combate, args.save_dir, prev, args.device)
+    elif args.stage == "full":
+        stage1_model = run_stage("caixa_55", args.steps, args.save_dir, args.resume, args.device)
         run_stage("combate", args.steps_combate, args.save_dir, stage1_model, args.device)
     else:
         run_stage(args.stage, args.steps, args.save_dir, args.resume, args.device)

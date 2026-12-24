@@ -20,25 +20,33 @@ OPPONENT_STRATEGIES = [
     "emboscada",
 ]
 
-# Configuracao dos 2 estagios do curriculo (em worlds/arena_rl_turbo.world):
-# caixa   -> menor ringue (Ø 55 cm, centro 0.0, 2.20)
-# combate -> maior ringue (Ø 154 cm, centro 2.60, 0.00)
+# Configuracao dos estagios do curriculo (em worlds/arena_rl_turbo.world):
+# caixa_55 / caixa_77 / caixa_105 / caixa_154 -> caixa 500g do menor para o maior ringue
+# combate -> maior ringue (Ø 154 cm) contra as 6 estrategias convencionais
 STAGE_CONFIG = {
     "caixa": {
-        "cx": 0.00,
-        "cy": 2.20,
-        "r_ext": 0.275,
-        "target_name": "alvo_caixa_500g",
-        "ko_margin_target": 0.040,
-        "max_steps": 260,  # ~13s de tempo simulado a 20 Hz
+        "cx": 0.00, "cy": 2.20, "r_ext": 0.275,
+        "target_name": "alvo_caixa_500g", "ko_margin_target": 0.040, "max_steps": 240,
+    },
+    "caixa_55": {
+        "cx": 0.00, "cy": 2.20, "r_ext": 0.275,
+        "target_name": "alvo_caixa_500g", "ko_margin_target": 0.040, "max_steps": 240,
+    },
+    "caixa_77": {
+        "cx": 0.00, "cy": 0.00, "r_ext": 0.385,
+        "target_name": "alvo_caixa_500g", "ko_margin_target": 0.040, "max_steps": 280,
+    },
+    "caixa_105": {
+        "cx": 0.00, "cy": -2.30, "r_ext": 0.525,
+        "target_name": "alvo_caixa_500g", "ko_margin_target": 0.040, "max_steps": 340,
+    },
+    "caixa_154": {
+        "cx": 2.60, "cy": 0.00, "r_ext": 0.770,
+        "target_name": "alvo_caixa_500g", "ko_margin_target": 0.040, "max_steps": 400,
     },
     "combate": {
-        "cx": 2.60,
-        "cy": 0.00,
-        "r_ext": 0.770,
-        "target_name": "sumo2",
-        "ko_margin_target": 0.035,
-        "max_steps": 400,  # ~20s de tempo simulado a 20 Hz
+        "cx": 2.60, "cy": 0.00, "r_ext": 0.770,
+        "target_name": "sumo2", "ko_margin_target": 0.035, "max_steps": 420,
     },
 }
 
@@ -221,8 +229,8 @@ class SumoGymEnv(gym.Env):
         cx, cy, r_ext = self.cfg["cx"], self.cfg["cy"], self.cfg["r_ext"]
         r_safe = max(0.10, r_ext - 0.115)
 
-        if self.stage == "caixa":
-            # Estaciona sumo2 fora e sorteia sumo1 + caixa 500g no menor ringue (55cm)
+        if self.stage.startswith("caixa"):
+            # Estaciona sumo2 fora e sorteia sumo1 + caixa 500g no ringue da etapa atual
             self._move_model("sumo2", -8.0, 0.0, 0.005, 0.0)
             x1, y1 = self._sample_disk(cx, cy, r_safe, half="any")
             bx, by = x1, y1
@@ -233,7 +241,7 @@ class SumoGymEnv(gym.Env):
                     break
             self._move_model("sumo1", x1, y1, 0.005, random.uniform(-math.pi, math.pi))
             self._move_model("alvo_caixa_500g", bx, by, 0.052, random.uniform(0.0, math.pi))
-            self.current_opponent_strategy = "caixa_500g"
+            self.current_opponent_strategy = self.stage
         else:
             # Estaciona caixa fora e sorteia sumo1 (metade esq) vs sumo2 (metade dir) no ringue grande (154cm)
             self._move_model("alvo_caixa_500g", -8.0, 2.0, 0.05, 0.0)

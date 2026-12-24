@@ -35,8 +35,8 @@
       </link>
     </model>
 
-    <!-- ETAPA 1 (Treino Caixa 500g): Menor Ringue — Ø 55 cm (centro 0.0, 2.20) -->
-    <model name="dojo_rl_pequeno_55cm">
+    <!-- ETAPA 1A (Caixa 500g): Ringue 55 cm (centro 0.0, 2.20) -->
+    <model name="dojo_rl_55cm">
       <static>true</static>
       <pose>0.0 2.20 0 0 0 0</pose>
       <link name="link">
@@ -48,6 +48,42 @@
         <visual name="interior_preto">
           <pose>0 0 0.0004 0 0 0</pose>
           <geometry><cylinder><radius>0.250</radius><length>0.0002</length></cylinder></geometry>
+          <material><script><uri>file://media/materials/scripts/gazebo.material</uri><name>Gazebo/Black</name></script></material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- ETAPA 1B (Caixa 500g): Ringue 77 cm Oficial (centro 0.0, 0.0) -->
+    <model name="dojo_rl_77cm">
+      <static>true</static>
+      <pose>0.0 0.0 0 0 0 0</pose>
+      <link name="link">
+        <visual name="borda_branca">
+          <pose>0 0 0.0003 0 0 0</pose>
+          <geometry><cylinder><radius>0.385</radius><length>0.0002</length></cylinder></geometry>
+          <material><script><uri>file://media/materials/scripts/gazebo.material</uri><name>Gazebo/White</name></script></material>
+        </visual>
+        <visual name="interior_preto">
+          <pose>0 0 0.0004 0 0 0</pose>
+          <geometry><cylinder><radius>0.360</radius><length>0.0002</length></cylinder></geometry>
+          <material><script><uri>file://media/materials/scripts/gazebo.material</uri><name>Gazebo/Black</name></script></material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- ETAPA 1C (Caixa 500g): Ringue 105 cm Medio (centro 0.0, -2.30) -->
+    <model name="dojo_rl_105cm">
+      <static>true</static>
+      <pose>0.0 -2.30 0 0 0 0</pose>
+      <link name="link">
+        <visual name="borda_branca">
+          <pose>0 0 0.0003 0 0 0</pose>
+          <geometry><cylinder><radius>0.525</radius><length>0.0002</length></cylinder></geometry>
+          <material><script><uri>file://media/materials/scripts/gazebo.material</uri><name>Gazebo/White</name></script></material>
+        </visual>
+        <visual name="interior_preto">
+          <pose>0 0 0.0004 0 0 0</pose>
+          <geometry><cylinder><radius>0.500</radius><length>0.0002</length></cylinder></geometry>
           <material><script><uri>file://media/materials/scripts/gazebo.material</uri><name>Gazebo/Black</name></script></material>
         </visual>
       </link>
