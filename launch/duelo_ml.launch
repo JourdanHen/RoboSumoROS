@@ -53,11 +53,13 @@
   <node name="limpa_caixa_duelo_ml" pkg="rosservice" type="rosservice"
         args="call --wait /gazebo/set_model_state '{model_state: {model_name: alvo_dojo_$(arg ringue), pose: {position: {x: -8.0, y: 0.0, z: 0.05}, orientation: {w: 1.0}}}}'"/>
 
-  <!-- Controlador ML (PPO) no sumo1 -->
-  <node name="controller_sumo1_ml" pkg="robo_sumo" type="sumo_controller_ml.py" output="screen">
-    <param name="robot_ns"   value="sumo1"/>
-    <param name="model_path" value="$(arg model_path)"/>
-    <param name="auto_start" value="$(arg auto_start)"/>
+  <!-- Controlador Unificado (inicia em ML PPO no sumo1, podendo trocar p/ 1..7 ao vivo!) -->
+  <node name="controller_sumo1" pkg="robo_sumo" type="sumo_controller_v1.py" output="screen">
+    <param name="robot_ns"         value="sumo1"/>
+    <param name="strategy"         value="ml_ppo"/>
+    <param name="model_path"       value="$(arg model_path)"/>
+    <param name="auto_start"       value="$(arg auto_start)"/>
+    <param name="interactive_keys" value="false"/>
   </node>
 
   <!-- Controlador Convencional no sumo2 -->
