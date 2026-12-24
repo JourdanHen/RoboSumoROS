@@ -10,5 +10,5 @@ logs/
 build/
 devel/
 .catkin_workspace
-rl/models/ppo_caixa_*_steps.zip
-rl/models/ppo_combate_*_steps.zip
+rl/models/*.zip
+!rl/models/ppo_sumo_latest.zip
