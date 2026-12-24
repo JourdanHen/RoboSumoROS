@@ -42,11 +42,11 @@ class WinRateLoggerCallback(BaseCallback):
             info = infos[0]
             outcome = info.get("outcome", "timeout")
             opp = info.get("opponent", "?")
-            self.outcomes.append(1 if outcome == "win" else 0)
+            self.outcomes.append(1 if outcome.startswith("win") else 0)
             wr = 100.0 * sum(self.outcomes) / len(self.outcomes)
             print(
                 f"[{self.stage_name.upper():7s}] Ep {self.ep_num:4d} | Steps: {self.ep_len:3d} "
-                f"| Opp: {opp:11s} | Result: {outcome.upper():7s} "
+                f"| Opp: {opp:11s} | Result: {outcome.upper():9s} "
                 f"| Rew: {self.ep_rew:+6.2f} | WinRate({len(self.outcomes):2d}): {wr:5.1f}%",
                 flush=True,
             )

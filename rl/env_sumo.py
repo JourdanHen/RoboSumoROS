@@ -86,8 +86,10 @@ class SumoGymEnv(gym.Env):
         self.border = [0] * 4
         self.flags = [0.0, 0.0]
         self.poses = {}
+        self.yaws = {}
         self.prev_vw = [0.0, 0.0]
         self.prev_target_r = 0.0
+        self.last_front_push_step = -999
         self.step_count = 0
         self.episode_count = 0
         self.current_opponent_strategy = "caixa_500g"
@@ -131,10 +133,32 @@ class SumoGymEnv(gym.Env):
             pass
 
     def _models_cb(self, msg: ModelStates):
-        self.poses = {
-            name: (msg.pose[i].position.x, msg.pose[i].position.y)
-            for i, name in enumerate(msg.name)
-        }
+        poses = {}
+        yaws = {}
+        for i, name in enumerate(msg.name):
+            p = msg.pose[i].position
+            q = msg.pose[i].orientation
+            poses[name] = (p.x, p.y)
+            yaws[name] = math.atan2(
+                2.0 * (q.w * q.z + q.x * q.y),
+                1.0 - 2.0 * (q.y * q.y + q.z * q.z),
+            )
+        self.poses = poses
+        self.yaws = yaws
+
+    def _target_alignment(self, target_name: str):
+        """Retorna (cos_erro_frente, distancia_m) entre a rampa (+X) do sumo1 e o alvo."""
+        if "sumo1" not in self.poses or target_name not in self.poses:
+            return 0.0, 9.9
+        x1, y1 = self.poses["sumo1"]
+        xt, yt = self.poses[target_name]
+        dx = xt - x1
+        dy = yt - y1
+        dist = math.hypot(dx, dy)
+        bearing = math.atan2(dy, dx)
+        yaw1 = self.yaws.get("sumo1", 0.0)
+        err = math.atan2(math.sin(bearing - yaw1), math.cos(bearing - yaw1))
+        return math.cos(err), dist
 
     def _move_model(self, name: str, x: float, y: float, z: float, yaw: float):
         st = ModelState()
@@ -186,6 +210,7 @@ class SumoGymEnv(gym.Env):
         self.episode_count += 1
         self.step_count = 0
         self.prev_vw = [0.0, 0.0]
+        self.last_front_push_step = -999
 
         # Para ambos e ergue bandeiras do sumo1
         self.pub_vel.publish(Twist())
@@ -253,43 +278,76 @@ class SumoGymEnv(gym.Env):
 
         obs = self._get_obs()
         r_ext = self.cfg["r_ext"]
+        target_name = self.cfg["target_name"]
         r_self = self._dist_to_center("sumo1")
-        r_target = self._dist_to_center(self.cfg["target_name"])
+        r_target = self._dist_to_center(target_name)
+        align, dist_target = self._target_alignment(target_name)
 
         self_out = r_self > (r_ext + self.KO_MARGIN_SELF)
         target_out = r_target > (r_ext + self.cfg["ko_margin_target"])
 
-        # Reward shaping
-        reward = -0.01  # Pequena penalidade por tempo p/ incentivar acao decisiva
+        # =====================================================================
+        # REWARD SHAPING — Prioriza mirar e empurrar CENTRALIZADO COM A RAMPA
+        # =====================================================================
+        reward = -0.01  # Pequena penalidade por tempo p/ incentivar decisao
 
-        # Recompensa por empurrar o alvo para mais perto da borda externa
-        delta_target_r = r_target - self.prev_target_r
-        reward += 2.5 * float(np.clip(delta_target_r, -0.05, 0.08))
-        self.prev_target_r = r_target
+        # 1) Recompensa por MIRAR na caixa/oponente com a frente (+X)
+        if align > 0.50:
+            reward += 0.08 * align
+        if align > 0.94:  # Bem centralizado na rampa (±20 graus)
+            reward += 0.15
 
-        # Recompensa por alinhar e aproximar o oponente no sensor central (FC)
         fc = self.opp[1]
+        fl, fr, sl, sr = self.opp[0], self.opp[2], self.opp[3], self.opp[4]
         if fc < 0.72:
-            reward += 0.08 * (1.0 - fc / 0.80)
+            # Sensor central travado: quanto mais perto e centralizado, maior o premio
+            reward += 0.25 * (1.0 - fc / 0.80)
             if v_lin > 0.25:
-                reward += 0.04  # Bonus por atacar quando alinhado!
-        elif min(self.opp) < 0.72:
+                reward += 0.10  # Bonus por avancar de frente quando travado no FC
+        elif fl < 0.72 or fr < 0.72:
+            reward += 0.06
+        elif sl < 0.72 or sr < 0.72:
             reward += 0.02
 
-        # Penalidade por pisar na borda branca (ensina sobrevivencia)
-        if any(self.border):
-            reward -= 0.25
+        # 2) Recompensa FORTE por EMPURRAR COM A RAMPA FRONTAL (e penalidade se de costas!)
+        delta_target_r = r_target - self.prev_target_r
+        self.prev_target_r = r_target
+
+        is_front_ramp = (v_lin > 0.15) and (align > 0.75) and (fc < 0.26 or dist_target < 0.21)
+        is_centered_ramp = (v_lin > 0.25) and (align > 0.92) and (fc < 0.22 or dist_target < 0.19)
+
+        if delta_target_r > 0.001:
+            push_gain = float(min(delta_target_r, 0.08))
+            if is_centered_ramp:
+                reward += 14.0 * push_gain + 0.45
+                self.last_front_push_step = self.step_count
+            elif is_front_ramp:
+                reward += 8.0 * push_gain + 0.20
+                self.last_front_push_step = self.step_count
+            elif align < 0.30 or v_lin < 0.0:
+                # Corta reward hacking: empurrar com as costas/lado nao pontua e sofre penalidade!
+                reward -= 0.35
+
+        # Penaliza andar de re no meio do ringue (re liberada apenas para fugir da borda branca)
+        on_border = any(self.border)
+        if v_lin < -0.10 and not on_border:
+            reward -= 0.06
+
+        # 3) Penalidade por pisar na borda branca (sobrevivencia)
+        if on_border:
+            reward -= 0.30
 
         terminated = False
         truncated = False
         outcome = "ongoing"
+        won_with_ramp = (self.step_count - self.last_front_push_step) <= 25  # ultimos ~1.25s
 
         if target_out and not self_out:
-            reward += 15.0
+            reward += 25.0 if won_with_ramp else 6.0
             terminated = True
-            outcome = "win"
+            outcome = "win_ramp" if won_with_ramp else "win_other"
         elif self_out:
-            reward -= 15.0
+            reward -= 20.0
             terminated = True
             outcome = "loss"
         elif self.step_count >= self.cfg["max_steps"]:
