@@ -4,7 +4,7 @@
        Por padrao roda headless (gui:=false) em velocidade destravada.
        Passe gui:=true caso queira assistir a IA treinando ao vivo.
        ======================================================================= -->
-  <arg name="gui" default="false"/>
+  <arg name="gui" default="true"/>
 
   <include file="$(find gazebo_ros)/launch/empty_world.launch">
     <arg name="world_name"   value="$(find robo_sumo)/worlds/arena_rl_turbo.world"/>
@@ -13,10 +13,10 @@
     <arg name="gui"          value="$(arg gui)"/>
   </include>
 
-  <!-- sumo1: Agente de Machine Learning (Bandeira AZUL) -->
+  <!-- sumo1: Agente de Machine Learning (Bandeira AZUL CIANO #00BFFF) -->
   <include file="$(find robo_sumo)/launch/spawn_sumo.launch">
     <arg name="robot_ns"   value="sumo1"/>
-    <arg name="flag_color" value="Gazebo/Blue"/>
+    <arg name="flag_color" value="Gazebo/TurquoiseGlow"/>
     <arg name="x" value="-0.08"/> <arg name="y" value="2.20"/> <arg name="z" value="0.005"/> <arg name="yaw" value="0.0"/>
   </include>
 
