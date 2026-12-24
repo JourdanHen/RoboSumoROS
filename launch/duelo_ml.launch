@@ -40,7 +40,7 @@
 
   <include file="$(find robo_sumo)/launch/spawn_sumo.launch">
     <arg name="robot_ns"   value="sumo1"/>
-    <arg name="flag_color" value="Gazebo/SkyBlue"/>
+    <arg name="flag_color" value="Gazebo/TurquoiseGlow"/>
     <arg name="x" value="$(arg s1_x)"/> <arg name="y" value="$(arg s1_y)"/> <arg name="z" value="0.005"/> <arg name="yaw" value="0.0"/>
   </include>
 

@@ -1,11 +1,19 @@
 #!/usr/bin/env python3
 import math
+import os
 import select
 import sys
+import numpy as np
 import rospy
 from geometry_msgs.msg import Twist
 from sensor_msgs.msg import JointState
 from std_msgs.msg import Float32MultiArray, Float64, Int32MultiArray, String
+
+try:
+    from stable_baselines3 import PPO
+    HAS_SB3 = True
+except Exception:
+    HAS_SB3 = False
 
 try:
     import termios
@@ -21,6 +29,7 @@ STRATEGIES = [
     "matador",      # 4: Toureiro (isca com 1 bandeira + esquiva lateral + contra-ataque)
     "woodpecker",   # 5: Pica-pau (pulsos anda/para + finta de bandeiras)
     "emboscada",    # 6: Recuo tatico na largada + espera c/ bandeiras + contra-ataque
+    "ml_ppo",       # 7: Controlador de Machine Learning (PPO treinado em RL)
 ]
 
 STANDALONE_HELP = """
@@ -62,6 +71,20 @@ class SumoControllerV1:
         self.opp = [0.80] * 5
         self.border = [0] * 4
         self.wheel_pos = None
+        self.flags_norm = [0.0, 0.0]
+        self.ml_model = None
+        self.ml_prev_vw = [0.0, 0.0]
+        self.ml_last_time = rospy.Time(0)
+        self.ml_last_twist = Twist()
+        default_model = os.path.join(
+            os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+            "rl",
+            "models",
+            "ppo_sumo_latest.zip",
+        )
+        self.model_path = rospy.get_param("~model_path", default_model)
+        if self.strategy == "ml_ppo":
+            self._ensure_ml_loaded()
 
         self.active = bool(auto_start)
         self.arena_mode = "duelo"
@@ -122,12 +145,23 @@ class SumoControllerV1:
             self.pub_flag_l.publish(Float64(target[0]))
             self.pub_flag_r.publish(Float64(target[1]))
 
+    def _ensure_ml_loaded(self) -> bool:
+        if self.ml_model is not None:
+            return True
+        if not HAS_SB3 or not os.path.exists(self.model_path):
+            rospy.logwarn("[%s] Modelo PPO indisponivel em %s", self.ns, self.model_path)
+            return False
+        self.ml_model = PPO.load(self.model_path, device="cpu")
+        return True
+
     def set_strategy_name(self, name: str):
         clean = name.strip().lower()
         if clean == "next":
             idx = (STRATEGIES.index(self.strategy) + 1) % len(STRATEGIES)
             clean = STRATEGIES[idx]
         if clean in STRATEGIES:
+            if clean == "ml_ppo":
+                self._ensure_ml_loaded()
             self.strategy = clean
             self.pub_strat.publish(String(self.strategy))
 
@@ -143,6 +177,15 @@ class SumoControllerV1:
             self.border = list(msg.data[:4])
 
     def joint_cb(self, msg: JointState):
+        try:
+            il_f = msg.name.index("joint_bandeira_esquerda")
+            ir_f = msg.name.index("joint_bandeira_direita")
+            self.flags_norm = [
+                float(np.clip(msg.position[il_f] / self.HALF_PI, 0.0, 1.0)),
+                float(np.clip(msg.position[ir_f] / self.HALF_PI, 0.0, 1.0)),
+            ]
+        except ValueError:
+            pass
         try:
             idx_l = msg.name.index("joint_roda_esquerda")
             idx_r = msg.name.index("joint_roda_direita")
@@ -215,10 +258,35 @@ class SumoControllerV1:
 
     def step(self):
         if not self.active:
+            self.ml_prev_vw = [0.0, 0.0]
             self.pub_vel.publish(Twist())
             return
 
         now = rospy.Time.now()
+
+        # =====================================================================
+        # MODO 7: CONTROLADOR DE MACHINE LEARNING (PPO) a 20 Hz
+        # =====================================================================
+        if self.strategy == "ml_ppo" and self._ensure_ml_loaded():
+            self.set_state("ML_PPO_ATIVO")
+            if (now - self.ml_last_time).to_sec() >= 0.05 or self.ml_last_time == rospy.Time(0):
+                opp_norm = [min(max(d / 0.80, 0.0), 1.0) for d in self.opp]
+                brd = [float(b) for b in self.border]
+                obs = np.array(opp_norm + brd + self.flags_norm + self.ml_prev_vw, dtype=np.float32)
+                action, _ = self.ml_model.predict(obs, deterministic=True)
+                act = np.clip(np.asarray(action, dtype=np.float32), -1.0, 1.0)
+                t = Twist()
+                t.linear.x = float(-0.50 + (act[0] + 1.0) * 0.5 * (0.72 - (-0.50)))
+                t.angular.z = float(act[1] * 5.5)
+                fl_rad = float((act[2] + 1.0) * 0.5 * self.HALF_PI)
+                fr_rad = float((act[3] + 1.0) * 0.5 * self.HALF_PI)
+                self.ml_last_twist = t
+                self.ml_prev_vw = [float(act[0]), float(act[1])]
+                self.ml_last_time = now
+                self.set_flags(fl_rad, fr_rad)
+            self.pub_vel.publish(self.ml_last_twist)
+            return
+
         match_dt = (now - self.match_start).to_sec()
         fl_b, fr_b, rl_b, rr_b = self.border
         fl_d, fc_d, fr_d, sl_d, sr_d = self.opp

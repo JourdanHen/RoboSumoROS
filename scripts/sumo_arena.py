@@ -25,6 +25,7 @@ STRATEGIES = [
     ("matador",     "Toureiro: capa lateral esquerda + esquiva de re + costas"),
     ("woodpecker",  "Pica-pau: saltos curtos + finta pulsando bandeiras"),
     ("emboscada",   "Recua na largada c/ 2 bandeiras p/ atrair e contra-atacar"),
+    ("ml_ppo",      "IA Machine Learning (PPO treinado nos 4 ringues)"),
 ]
 
 
@@ -213,7 +214,7 @@ class SumoArenaPanel:
                 mark = "*" if code == cur else " "
                 lines.append(f"   [{idx}] {mark} {code:12s} - {desc}")
             lines.append("")
-            lines.append("   Aperte [1..6] para confirmar ou [0 / ESC] para voltar ao menu.")
+            lines.append("   Aperte [1..7] para confirmar ou [0 / ESC] para voltar ao menu.")
             lines.append("========================================================================")
         else:
             start_lbl = "Retomar luta de onde parou" if self.is_paused_mid_round else "Largada imediata (liga juntos!)"
@@ -223,7 +224,7 @@ class SumoArenaPanel:
                 "   c : Contagem 5s -> Largada oficial       r : Resetar posicoes no ringue",
                 "   z : Zerar placar                         m : Alternar (2 Robos <-> Caixa 500g)",
                 "",
-                " [ ESCOLHER ESTRATEGIA (pausa automatico e abre menu 1..6) ]",
+                " [ ESCOLHER ESTRATEGIA (pausa automatico e abre menu 1..7 incl. IA PPO) ]",
                 "   e : Escolher estrategia do SUMO1         t : Escolher estrategia do SUMO2",
                 "",
                 " [ MUDAR DE PISTA / RINGUE (reposiciona automatico) ]",
@@ -264,9 +265,9 @@ def main():
                 raw = sys.stdin.read(1)
                 k = raw.lower()
 
-                # Sub-menu de selecao numerada de estrategia (1..6)
+                # Sub-menu de selecao numerada de estrategia (1..7)
                 if panel.selecting_for_bot is not None:
-                    if k in ("1", "2", "3", "4", "5", "6"):
+                    if k in ("1", "2", "3", "4", "5", "6", "7"):
                         chosen = STRATEGIES[int(k) - 1][0]
                         bot_id = panel.selecting_for_bot
                         panel.selecting_for_bot = None
@@ -327,14 +328,14 @@ def main():
                         panel.is_paused_mid_round = True
                     panel.pub_cmd.publish(String("pause"))
                     panel.selecting_for_bot = 1
-                    notice = "Escolha [1..6] para definir a estrategia do SUMO1."
+                    notice = "Escolha [1..7] para definir a estrategia do SUMO1."
                     panel.render(notice)
                 elif k == "t":
                     if "EM LUTA" in panel.match_status:
                         panel.is_paused_mid_round = True
                     panel.pub_cmd.publish(String("pause"))
                     panel.selecting_for_bot = 2
-                    notice = "Escolha [1..6] para definir a estrategia do SUMO2."
+                    notice = "Escolha [1..7] para definir a estrategia do SUMO2."
                     panel.render(notice)
                 elif k in ("1", "2", "3", "4"):
                     panel.setup_ring(k)

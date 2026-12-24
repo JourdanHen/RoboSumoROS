@@ -62,29 +62,31 @@ A arquitetura foi dividida em **3 papéis independentes** para que os logs não 
   rosrun robo_sumo sumo_monitor.py
   ```
 
-### Cenário C — Batalha de 6 Robôs (Todos Contra Todos) na Pista Grande (`Ø 154 cm`)
+### Cenário C — Batalha Todos Contra Todos (2 a 7 Robôs: 6 Clássicos + IA PPO!) na Pista Grande (`Ø 154 cm`)
 
-Modo independente que **não altera o fluxo de 2 robôs**: posiciona os **6 robôs em hexágono** no Ringue 4 Grande, cada um com uma das 6 estratégias e uma cor de bandeira diferente:
-- **Branco** (`sumo_padrao`) → `padrao`
-- **Vermelho** (`sumo_matador`) → `matador`
-- **Amarelo** (`sumo_tornado`) → `tornado`
-- **Verde** (`sumo_arco`) → `arco_flanco`
-- **Azul** (`sumo_woodpecker`) → `woodpecker`
-- **Cinza** (`sumo_emboscada`) → `emboscada`
+Modo independente que **não altera o fluxo de 2 robôs**: posiciona até **7 robôs** no Ringue 4 Grande (cada um com sua estratégia e cor de bandeira) e permite **ligar/desligar qualquer robô ao vivo pelas teclas `1..7`** para testar lutas com **2, 3, 4, 5, 6 ou 7 robôs**:
+- **`[1]` Branco** (`sumo_padrao`) → `padrao`
+- **`[2]` Vermelho** (`sumo_matador`) → `matador`
+- **`[3]` Amarelo** (`sumo_tornado`) → `tornado`
+- **`[4]` Verde** (`sumo_arco`) → `arco_flanco`
+- **`[5]` Azul** (`sumo_woodpecker`) → `woodpecker`
+- **`[6]` Cinza** (`sumo_emboscada`) → `emboscada`
+- **`[7]` Azul Ciano `#00BFFF`** (`sumo_ia`) → **`ml_ppo` (IA PPO)**
 
-- **Terminal 1 — Abre o Gazebo com os 6 robôs coloridos prontos no hexágono:**
+- **Terminal 1 — Abre o Gazebo com os 7 robôs coloridos:**
   ```bash
   roslaunch robo_sumo batalha_6.launch
   ```
-- **Terminal 2 — Abre o Painel + Árbitro Exclusivo da Batalha de 6 Robôs (controle + tabela de eliminações e vitórias):**
+- **Terminal 2 — Abre o Painel + Árbitro do Todos Contra Todos:**
   ```bash
   rosrun robo_sumo sumo_batalha6.py
   ```
-  - **`s`**: Largada simultânea dos 6 robôs (ou retoma se pausado).
-  - **`c`**: Contagem regressiva oficial de `5 segundos` → largada dos 6.
-  - **`p`**: Pausa todos os 6 robôs.
-  - **`r`**: Reseta os 6 robôs em **posições e ângulos aleatórios** espalhados pelo ringue grande (com bandeiras erguidas).
-  - **`h`**: Reseta os 6 no hexágono simétrico clássico.
+  - **`1`..`7`**: **Ativa `[ON]` ou Retira `[OFF]`** cada robô da arena (permite lutar com 2, 3, 4, 5, 6 ou 7 robôs em qualquer combinação!).
+  - **`s`**: Largada simultânea de todos os robôs `[ON]` (ou retoma se pausado).
+  - **`c`**: Contagem regressiva oficial de `5 segundos` → largada simultânea.
+  - **`p`**: Pausa todos os robôs.
+  - **`r`**: Reseta os robôs `[ON]` em **posições e ângulos aleatórios** espalhados pelo ringue grande (com bandeiras erguidas).
+  - **`h`**: Reseta os robôs `[ON]` em polígono simétrico.
   - **`z`**: Zera o ranking de vitórias.
   - *(Cada robô que sai do ringue é parado individualmente na hora; quando restar apenas 1 sobrevivente, ele é coroado campeão e para automaticamente!)*
 
@@ -206,8 +208,8 @@ roslaunch robo_sumo gazebo.launch mapa:=pista
 | **`r`** | **RESETAR ROUND:** Para os robôs, ergue as bandeiras para `0°` e reposiciona na largada do ringue atual. |
 | **`z`** | **ZERAR PLACAR:** Reinicia o placar oficial (`SUMO1 [0] x [0] SUMO2`). |
 | **`m`** | **ALTERNAR MODO:** Troca ao vivo entre **Duelo 2 Robôs (`sumo1 vs sumo2`)** e **Treino 1 Robô vs Caixa `500 g`**. |
-| **`e`** | **ESCOLHER ESTRATÉGIA DO `SUMO1`:** Pausa a luta automaticamente e abre o seletor numerado **`[1..6]`** (`padrao`, `tornado`, `arco_flanco`, `matador`, `woodpecker`, `emboscada`). |
-| **`t`** | **ESCOLHER ESTRATÉGIA DO `SUMO2`:** Pausa a luta automaticamente e abre o seletor numerado **`[1..6]`**. |
+| **`e`** | **ESCOLHER ESTRATÉGIA DO `SUMO1`:** Pausa a luta automaticamente e abre o seletor numerado **`[1..7]`** (`padrao`, `tornado`, `arco_flanco`, `matador`, `woodpecker`, `emboscada`, **`ml_ppo` [IA]**). |
+| **`t`** | **ESCOLHER ESTRATÉGIA DO `SUMO2`:** Pausa a luta automaticamente e abre o seletor numerado **`[1..7]`** (permite inclusive **`IA vs IA`**!). |
 | **`1`** | Muda a luta/treino para o **Ringue 1 (`Ø 77 cm` — Oficial Mini-Sumô)** e reposiciona os modelos. |
 | **`2`** | Muda a luta/treino para o **Ringue 2 (`Ø 55 cm` — Compacto)** e reposiciona os modelos. |
 | **`3`** | Muda a luta/treino para o **Ringue 3 (`Ø 105 cm` — Intermediário)** e reposiciona os modelos. |
