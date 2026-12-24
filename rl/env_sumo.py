@@ -20,34 +20,29 @@ OPPONENT_STRATEGIES = [
     "emboscada",
 ]
 
-# Configuracao dos estagios do curriculo (em worlds/arena_rl_turbo.world):
-# caixa_55 / caixa_77 / caixa_105 / caixa_154 -> caixa 500g do menor para o maior ringue
-# combate -> maior ringue (Ø 154 cm) contra as 6 estrategias convencionais
+# Ringues disponiveis em worlds/arena_rl_turbo.world
+RL_RINGS = {
+    "55":  {"cx": 0.00, "cy":  2.20, "r_ext": 0.275, "max_steps": 180},
+    "77":  {"cx": 0.00, "cy":  0.00, "r_ext": 0.385, "max_steps": 220},
+    "105": {"cx": 0.00, "cy": -2.30, "r_ext": 0.525, "max_steps": 280},
+    "154": {"cx": 2.60, "cy":  0.00, "r_ext": 0.770, "max_steps": 340},
+}
+
+# Configuracao dos estagios do curriculo:
+# caixa_*   -> caixa 500g no ringue especificado
+# combate_* -> 6 estrategias no ringue especificado
+# combate   -> sorteia TODOS os 4 ringues (55/77/105/154 cm) + 6 estrategias a cada episodio!
 STAGE_CONFIG = {
-    "caixa": {
-        "cx": 0.00, "cy": 2.20, "r_ext": 0.275,
-        "target_name": "alvo_caixa_500g", "ko_margin_target": 0.040, "max_steps": 240,
-    },
-    "caixa_55": {
-        "cx": 0.00, "cy": 2.20, "r_ext": 0.275,
-        "target_name": "alvo_caixa_500g", "ko_margin_target": 0.040, "max_steps": 240,
-    },
-    "caixa_77": {
-        "cx": 0.00, "cy": 0.00, "r_ext": 0.385,
-        "target_name": "alvo_caixa_500g", "ko_margin_target": 0.040, "max_steps": 280,
-    },
-    "caixa_105": {
-        "cx": 0.00, "cy": -2.30, "r_ext": 0.525,
-        "target_name": "alvo_caixa_500g", "ko_margin_target": 0.040, "max_steps": 340,
-    },
-    "caixa_154": {
-        "cx": 2.60, "cy": 0.00, "r_ext": 0.770,
-        "target_name": "alvo_caixa_500g", "ko_margin_target": 0.040, "max_steps": 400,
-    },
-    "combate": {
-        "cx": 2.60, "cy": 0.00, "r_ext": 0.770,
-        "target_name": "sumo2", "ko_margin_target": 0.035, "max_steps": 420,
-    },
+    "caixa":       {"mode": "caixa",   "rings": ["55"],  "target_name": "alvo_caixa_500g", "ko_margin_target": 0.040},
+    "caixa_55":    {"mode": "caixa",   "rings": ["55"],  "target_name": "alvo_caixa_500g", "ko_margin_target": 0.040},
+    "caixa_77":    {"mode": "caixa",   "rings": ["77"],  "target_name": "alvo_caixa_500g", "ko_margin_target": 0.040},
+    "caixa_105":   {"mode": "caixa",   "rings": ["105"], "target_name": "alvo_caixa_500g", "ko_margin_target": 0.040},
+    "caixa_154":   {"mode": "caixa",   "rings": ["154"], "target_name": "alvo_caixa_500g", "ko_margin_target": 0.040},
+    "combate_55":  {"mode": "combate", "rings": ["55"],  "target_name": "sumo2",           "ko_margin_target": 0.035},
+    "combate_77":  {"mode": "combate", "rings": ["77"],  "target_name": "sumo2",           "ko_margin_target": 0.035},
+    "combate_105": {"mode": "combate", "rings": ["105"], "target_name": "sumo2",           "ko_margin_target": 0.035},
+    "combate_154": {"mode": "combate", "rings": ["154"], "target_name": "sumo2",           "ko_margin_target": 0.035},
+    "combate":     {"mode": "combate", "rings": ["55", "77", "105", "154"], "target_name": "sumo2", "ko_margin_target": 0.035},
 }
 
 
@@ -78,6 +73,8 @@ class SumoGymEnv(gym.Env):
             raise ValueError(f"stage deve ser 'caixa' ou 'combate', recebido: {stage}")
         self.stage = stage
         self.cfg = STAGE_CONFIG[stage]
+        self.active_ring_key = self.cfg["rings"][0]
+        self.ring = RL_RINGS[self.active_ring_key]
         self.step_dt = float(step_dt)
 
         self.observation_space = gym.spaces.Box(
@@ -211,7 +208,7 @@ class SumoGymEnv(gym.Env):
         if name not in self.poses:
             return 0.0
         x, y = self.poses[name]
-        return math.hypot(x - self.cfg["cx"], y - self.cfg["cy"])
+        return math.hypot(x - self.ring["cx"], y - self.ring["cy"])
 
     def reset(self, *, seed=None, options=None):
         super().reset(seed=seed)
@@ -220,16 +217,20 @@ class SumoGymEnv(gym.Env):
         self.prev_vw = [0.0, 0.0]
         self.last_front_push_step = -999
 
+        # Sorteia o ringue deste episodio (em 'combate' alterna 55/77/105/154 cm!)
+        self.active_ring_key = random.choice(self.cfg["rings"])
+        self.ring = RL_RINGS[self.active_ring_key]
+
         # Para ambos e ergue bandeiras do sumo1
         self.pub_vel.publish(Twist())
         self.pub_fl.publish(Float64(0.0))
         self.pub_fr.publish(Float64(0.0))
         self.pub_opp_cmd.publish(String("reset"))
 
-        cx, cy, r_ext = self.cfg["cx"], self.cfg["cy"], self.cfg["r_ext"]
+        cx, cy, r_ext = self.ring["cx"], self.ring["cy"], self.ring["r_ext"]
         r_safe = max(0.10, r_ext - 0.115)
 
-        if self.stage.startswith("caixa"):
+        if self.cfg["mode"] == "caixa":
             # Estaciona sumo2 fora e sorteia sumo1 + caixa 500g no ringue da etapa atual
             self._move_model("sumo2", -8.0, 0.0, 0.005, 0.0)
             x1, y1 = self._sample_disk(cx, cy, r_safe, half="any")
@@ -241,9 +242,9 @@ class SumoGymEnv(gym.Env):
                     break
             self._move_model("sumo1", x1, y1, 0.005, random.uniform(-math.pi, math.pi))
             self._move_model("alvo_caixa_500g", bx, by, 0.052, random.uniform(0.0, math.pi))
-            self.current_opponent_strategy = self.stage
+            self.current_opponent_strategy = f"caixa_{self.active_ring_key}"
         else:
-            # Estaciona caixa fora e sorteia sumo1 (metade esq) vs sumo2 (metade dir) no ringue grande (154cm)
+            # Estaciona caixa fora e sorteia sumo1 (metade esq) vs sumo2 (metade dir) no ringue sorteado
             self._move_model("alvo_caixa_500g", -8.0, 2.0, 0.05, 0.0)
             x1, y1 = self._sample_disk(cx, cy, r_safe, half="left")
             x2, y2 = self._sample_disk(cx, cy, r_safe, half="right")
@@ -253,12 +254,12 @@ class SumoGymEnv(gym.Env):
             self._move_model("sumo2", x2, y2, 0.005, yaw2)
 
             strat = random.choice(OPPONENT_STRATEGIES)
-            self.current_opponent_strategy = strat
+            self.current_opponent_strategy = f"{strat}@{self.active_ring_key}"
             self.pub_opp_strat.publish(String(strat))
 
         # Aguarda breve estabilizacao fisica + leituras limpas
         self._wait_sim(0.10)
-        if self.stage == "combate":
+        if self.cfg["mode"] == "combate":
             self.pub_opp_cmd.publish(String("start"))
 
         self.prev_target_r = self._dist_to_center(self.cfg["target_name"])
@@ -285,7 +286,8 @@ class SumoGymEnv(gym.Env):
         self._wait_sim(self.step_dt)
 
         obs = self._get_obs()
-        r_ext = self.cfg["r_ext"]
+        r_ext = self.ring["r_ext"]
+        max_steps = self.ring["max_steps"]
         target_name = self.cfg["target_name"]
         r_self = self._dist_to_center("sumo1")
         r_target = self._dist_to_center(target_name)
@@ -295,29 +297,28 @@ class SumoGymEnv(gym.Env):
         target_out = r_target > (r_ext + self.cfg["ko_margin_target"])
 
         # =====================================================================
-        # REWARD SHAPING — Prioriza mirar e empurrar CENTRALIZADO COM A RAMPA
+        # REWARD SHAPING ANTI-FARMING — Vitoria rapida c/ rampa >> tudo!
         # =====================================================================
-        reward = -0.01  # Pequena penalidade por tempo p/ incentivar decisao
+        reward = -0.02  # Penalidade por tempo para desencorajar enrolacao
 
-        # 1) Recompensa por MIRAR na caixa/oponente com a frente (+X)
+        # 1) Bussola leve de mira frontal (max ~+0.04/step -> impossivel superar +60..+90 da vitoria!)
         if align > 0.50:
-            reward += 0.08 * align
-        if align > 0.94:  # Bem centralizado na rampa (±20 graus)
-            reward += 0.15
+            reward += 0.012 * align
+        if align > 0.94:
+            reward += 0.015
 
         fc = self.opp[1]
         fl, fr, sl, sr = self.opp[0], self.opp[2], self.opp[3], self.opp[4]
         if fc < 0.72:
-            # Sensor central travado: quanto mais perto e centralizado, maior o premio
-            reward += 0.25 * (1.0 - fc / 0.80)
-            if v_lin > 0.25:
-                reward += 0.10  # Bonus por avancar de frente quando travado no FC
+            reward += 0.025 * (1.0 - fc / 0.80)
+            if v_lin > 0.30:
+                reward += 0.015
         elif fl < 0.72 or fr < 0.72:
-            reward += 0.06
+            reward += 0.008
         elif sl < 0.72 or sr < 0.72:
-            reward += 0.02
+            reward += 0.004
 
-        # 2) Recompensa FORTE por EMPURRAR COM A RAMPA FRONTAL (e penalidade se de costas!)
+        # 2) Empurrao proporcional puro com a RAMPA FRONTAL (so pontua por metros reais ate a borda!)
         delta_target_r = r_target - self.prev_target_r
         self.prev_target_r = r_target
 
@@ -327,38 +328,39 @@ class SumoGymEnv(gym.Env):
         if delta_target_r > 0.001:
             push_gain = float(min(delta_target_r, 0.08))
             if is_centered_ramp:
-                reward += 14.0 * push_gain + 0.45
+                reward += 20.0 * push_gain
                 self.last_front_push_step = self.step_count
             elif is_front_ramp:
-                reward += 8.0 * push_gain + 0.20
+                reward += 12.0 * push_gain
                 self.last_front_push_step = self.step_count
             elif align < 0.30 or v_lin < 0.0:
-                # Corta reward hacking: empurrar com as costas/lado nao pontua e sofre penalidade!
-                reward -= 0.35
+                reward -= 0.40
 
-        # Penaliza andar de re no meio do ringue (re liberada apenas para fugir da borda branca)
+        # Penaliza andar de re no meio do ringue (re liberada apenas na borda branca)
         on_border = any(self.border)
         if v_lin < -0.10 and not on_border:
-            reward -= 0.06
+            reward -= 0.08
 
-        # 3) Penalidade por pisar na borda branca (sobrevivencia)
+        # 3) Penalidade forte por pisar na borda branca (reflexo imediato de sobrevivencia)
         if on_border:
-            reward -= 0.30
+            reward -= 0.60
 
         terminated = False
         truncated = False
         outcome = "ongoing"
-        won_with_ramp = (self.step_count - self.last_front_push_step) <= 25  # ultimos ~1.25s
+        won_with_ramp = (self.step_count - self.last_front_push_step) <= 25
 
         if target_out and not self_out:
-            reward += 25.0 if won_with_ramp else 6.0
+            speed_bonus = 0.08 * max(0, max_steps - self.step_count)
+            reward += (60.0 + speed_bonus) if won_with_ramp else 15.0
             terminated = True
             outcome = "win_ramp" if won_with_ramp else "win_other"
         elif self_out:
-            reward -= 20.0
+            reward -= 60.0
             terminated = True
             outcome = "loss"
-        elif self.step_count >= self.cfg["max_steps"]:
+        elif self.step_count >= max_steps:
+            reward -= 10.0  # Penalidade explicita por timeout (acaba com o cozimento!)
             truncated = True
             outcome = "timeout"
 

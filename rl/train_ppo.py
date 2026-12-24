@@ -46,7 +46,7 @@ class WinRateLoggerCallback(BaseCallback):
             wr = 100.0 * sum(self.outcomes) / len(self.outcomes)
             print(
                 f"[{self.stage_name.upper():7s}] Ep {self.ep_num:4d} | Steps: {self.ep_len:3d} "
-                f"| Opp: {opp:11s} | Result: {outcome.upper():9s} "
+                f"| Opp: {opp:15s} | Result: {outcome.upper():9s} "
                 f"| Rew: {self.ep_rew:+6.2f} | WinRate({len(self.outcomes):2d}): {wr:5.1f}%",
                 flush=True,
             )
@@ -104,9 +104,13 @@ def main():
     parser = argparse.ArgumentParser(description="Treino PPO em Curriculo — RoboSumoROS")
     parser.add_argument(
         "--stage",
-        choices=["caixa", "caixa_55", "caixa_77", "caixa_105", "caixa_154", "combate", "full", "curriculo_4ringues"],
-        default="caixa",
-        help="Etapa do curriculo ('curriculo_4ringues' roda caixa nos 4 ringues do menor p/ maior + combate).",
+        choices=[
+            "caixa", "caixa_55", "caixa_77", "caixa_105", "caixa_154",
+            "combate", "combate_55", "combate_77", "combate_105", "combate_154",
+            "full", "curriculo_4ringues",
+        ],
+        default="combate",
+        help="Etapa ('combate' sorteia os 4 ringues + 6 estrategias; 'curriculo_4ringues' roda caixa 4 ringues + combate).",
     )
     parser.add_argument("--steps", type=int, default=20000, help="Passos por etapa de caixa (ou etapa unica).")
     parser.add_argument("--steps_combate", type=int, default=80000, help="Passos da etapa 'combate' no modo 'full' ou 'curriculo_4ringues'.")
