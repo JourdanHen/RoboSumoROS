@@ -10,6 +10,32 @@ Plataforma de simulação física no **ROS 1 Noetic** e **Gazebo Classic 11** pa
 
 ---
 
+## 🎥 Demonstração em Vídeo & Galeria do Simulador
+
+[![Assistir demonstração do RoboSumoROS no YouTube](https://img.youtube.com/vi/6OiMLKfddI0/hqdefault.jpg)](https://youtu.be/6OiMLKfddI0)
+
+▶️ **Assista no YouTube:** [https://youtu.be/6OiMLKfddI0](https://youtu.be/6OiMLKfddI0)
+
+### Modelo Mini-Sumô `500 g` (100% Primitivas ODE) & Bandeiras Articuladas
+
+| Largada (`10 × 10 cm`, bandeiras erguidas a `0°`) | Expansão Tática (bandeiras abertas a `90°`) |
+|:--------------------------------------------------:|:-------------------------------------------:|
+| ![Mini-Sumô com bandeiras erguidas](Prints/Captura%20de%20tela%202026-12-26%20123641.png) | ![Mini-Sumô com bandeiras abertas](Prints/Captura%20de%20tela%202026-12-26%20123708.png) |
+
+### Duelo 1x1: IA (PPO — Azul Ciano) vs. Controlador Clássico (Vermelho)
+
+| Posição Inicial atrás das linhas *Shikiri* | Vitória da IA empurrando pela rampa e freando na borda |
+|:------------------------------------------:|:------------------------------------------------------:|
+| ![Duelo 1x1 na largada](Prints/Captura%20de%20tela%202026-12-26%20123718.png) | ![IA expulsando oponente pela rampa](Prints/Captura%20de%20tela%202026-12-26%20123735.png) |
+
+### Batalha Todos Contra Todos (7 Robôs) & Arena Multi-Ringues
+
+| Todos Contra Todos: 6 Estratégias Clássicas + IA (Azul Ciano) | Arena Multi-Ringues (`Ø 55, 77, 105 e 154 cm`) + Caixas `500 g` |
+|:-------------------------------------------------------------:|:---------------------------------------------------------------:|
+| ![Batalha Todos Contra Todos 7 robôs](Prints/Captura%20de%20tela%202026-12-26%20124724.png) | ![Arena Multi-Ringues com caixas de 500g](Prints/Captura%20de%20tela%202026-12-26%20124748.png) |
+
+---
+
 ## 1. Visão e Objetivos do Projeto
 
 O objetivo central do **RoboSumoROS** é desenvolver, comparar e colocar em duelo direto no mesmo ringue (**Dojô**) duas famílias de controladores autônomos operando exatamente sobre os mesmos sensores e atuadores físicos:
@@ -110,7 +136,25 @@ source ~/catkin_ws/devel/setup.bash
    rosrun robo_sumo sumo_monitor.py
    ```
 
-#### Opção B — Treino de 1 Robô contra as 4 Caixas de `500 g`:
+#### Opção B — Duelo IA (PPO Azul Ciano) vs. Qualquer Estratégia Clássica (`[1..7]` ao vivo):
+```bash
+# Terminal 1:
+roslaunch robo_sumo duelo_ml.launch est2:=matador
+# Terminal 2 ('e'/'t' escolhem 1..7 incluindo ml_ppo, 's' larga, 'r' reseta aleatório):
+rosrun robo_sumo sumo_arena.py
+# Terminal 3 (telemetria e placar):
+rosrun robo_sumo sumo_monitor.py
+```
+
+#### Opção C — Batalha Todos Contra Todos (2 a 7 Robôs: 6 Clássicos + IA):
+```bash
+# Terminal 1:
+roslaunch robo_sumo batalha_6.launch
+# Terminal 2 (teclas 1..7 ativam/desativam cada robô, 'r' aleatório, 's' larga):
+rosrun robo_sumo sumo_batalha6.py
+```
+
+#### Opção D — Treino de 1 Robô contra as 4 Caixas de `500 g`:
 ```bash
 # Terminal 1:
 roslaunch robo_sumo gazebo.launch controlador_v1:=true
