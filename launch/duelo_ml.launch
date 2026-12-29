@@ -75,4 +75,7 @@
     <param name="initial_mode" value="duelo"/>
     <param name="auto_start"   value="$(arg auto_start)"/>
   </node>
+
+  <!-- Receptor UDP do Controle Xbox (permite escolher [8] controle_xbox no 1x1!) -->
+  <node name="xbox_ros_receiver" pkg="robo_sumo" type="xbox_ros_receiver.py" output="screen"/>
 </launch>

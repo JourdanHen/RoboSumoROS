@@ -128,6 +128,32 @@ Modo independente que **não altera o fluxo de 2 robôs**: posiciona até **7 ro
   rosrun robo_sumo sumo_monitor.py
   ```
 
+### Cenário E — Jogar com Controle Xbox (Humano vs. IA ou Clássico / Todos Contra Todos)
+
+1. **No PowerShell do Windows** (lê o controle Xbox/GameSir conectado no PC e envia para o WSL via UDP):
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File "E:\Antigravity\RoboSumoROS\tools\xbox_bridge_windows.ps1"
+   ```
+2. **No WSL — 1x1 (Você no Controle vs. IA PPO ou Clássico):**
+   ```bash
+   # Terminal 1 (SUMO1 = IA PPO Azul Ciano | SUMO2 = Você no Controle Xbox!):
+   roslaunch robo_sumo duelo_ml.launch est2:=controle_xbox
+
+   # Terminal 2 (Central da Arena — ou aperte 'e'/'t' -> [8] controle_xbox em qualquer duelo!):
+   rosrun robo_sumo sumo_arena.py
+
+   # Terminal 3 (Monitor e Placar):
+   rosrun robo_sumo sumo_monitor.py
+   ```
+3. **Mapeamento dos Botões do Controle Xbox:**
+   - **`RT` / `LT`:** Frente / Ré (proporcional).
+   - **Analógico Esquerdo `X`:** Direção (com `RT`/`LT` soltos, **gira no próprio eixo**).
+   - **`LB` / `RB`:** Abre/fecha bandeira **esquerda** / **direita** (`90° ↔ 0°`).
+   - **`A` ou `Y`:** Abre/fecha **ambas as bandeiras** juntas.
+   - **`Start` / `Back`:** Largada simultânea (`start`) / Reset do round (`reset`).
+4. **No Todos Contra Todos (`batalha_6.launch` + `sumo_batalha6.py`):**
+   - O **8º robô (`[8]` Bandeira Laranja — `sumo_xbox`)** já entra no ringue com controle Xbox, podendo ser ativado/desativado pelas teclas **`1..8`**!
+
 ---
 
 ## 2. Referência de Todos os Comandos `roslaunch`

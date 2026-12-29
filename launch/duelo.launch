@@ -92,4 +92,7 @@
     <param name="initial_mode" value="duelo"/>
     <param name="auto_start"   value="$(arg auto_start)"/>
   </node>
+
+  <!-- 7) Receptor UDP do Controle Xbox (escuta tools/xbox_bridge_windows.ps1 na porta 9876) -->
+  <node name="xbox_ros_receiver" pkg="robo_sumo" type="xbox_ros_receiver.py" output="screen"/>
 </launch>

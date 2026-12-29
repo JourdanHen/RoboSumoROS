@@ -26,6 +26,7 @@ ROSTER = [
     ("5", "sumo_woodpecker", "WOODPECKER",  "AZUL    "),
     ("6", "sumo_emboscada",  "EMBOSCADA",   "CINZA   "),
     ("7", "sumo_ia",         "IA (PPO)",    "CIANO   "),
+    ("8", "sumo_xbox",       "XBOX MANUAL", "LARANJA "),
 ]
 
 
@@ -58,7 +59,12 @@ class BattleRoyalePanel:
                 f"/{ns}/controller_state", String, self.make_state_cb(ns), queue_size=1
             )
         rospy.Subscriber("/gazebo/model_states", ModelStates, self.models_cb, queue_size=1)
+        rospy.Subscriber("/sumo_arena/xbox_reset", String, self._xbox_reset_cb, queue_size=2)
+        self.pending_xbox_reset = False
         self.set_model_srv = rospy.ServiceProxy("/gazebo/set_model_state", SetModelState)
+
+    def _xbox_reset_cb(self, _msg: String):
+        self.pending_xbox_reset = True
 
     def make_state_cb(self, ns: str):
         def _cb(msg: String):
@@ -201,7 +207,7 @@ class BattleRoyalePanel:
         alive_cnt = sum(1 for _, ns, _, _ in ROSTER if self.enabled[ns] and ns not in self.eliminated)
         lines = [
             "\033[2J\033[H================================================================================",
-            f"     TODOS CONTRA TODOS (2 a 7 ROBOS + IA PPO) — PISTA GRANDE Ø 154 cm",
+            f"     TODOS CONTRA TODOS (2 a 8 ROBOS: 6 CLASSICOS + IA + XBOX) — Ø 154 cm",
             "================================================================================",
             f" Status : {self.status_banner}",
             f" Ativos : {total_on} robos selecionados  |  Vivos no round: {alive_cnt} / {total_on}",
@@ -238,7 +244,7 @@ class BattleRoyalePanel:
             f"  s : {start_lbl:36s} p : Pausar todos",
             "  c : Contagem 5s -> Largada oficial       r : Resetar em posicoes ALEATORIAS",
             "  h : Resetar em poligono simetrico        z : Zerar ranking de vitorias",
-            "  1..7 : Ativar [ON] / Retirar [OFF] cada robo (teste 2, 3, 4, 5, 6 ou 7!)",
+            "  1..8 : Ativar [ON] / Retirar [OFF] cada robo (teste 2 a 8 robos!)",
             "  q : Pausar todos e sair",
             "================================================================================",
         ])
@@ -262,6 +268,9 @@ def main():
     rate = rospy.Rate(25)
     try:
         while not rospy.is_shutdown():
+            if panel.pending_xbox_reset:
+                panel.pending_xbox_reset = False
+                panel.reset_arena(random_positions=True)
             now_wall = time.time()
             if panel.dirty or (now_wall - last_draw) > 0.25:
                 panel.render()
@@ -269,7 +278,7 @@ def main():
 
             if select.select([sys.stdin], [], [], 0.0)[0]:
                 k = sys.stdin.read(1).lower()
-                if k in ("1", "2", "3", "4", "5", "6", "7"):
+                if k in ("1", "2", "3", "4", "5", "6", "7", "8"):
                     panel.toggle_bot(k)
                 elif k == "s":
                     total_on = sum(1 for v in panel.enabled.values() if v)

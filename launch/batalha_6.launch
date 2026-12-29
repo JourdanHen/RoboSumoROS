@@ -70,6 +70,13 @@
     <arg name="x" value="2.899"/> <arg name="y" value="-0.375"/> <arg name="z" value="0.005"/> <arg name="yaw" value="2.24399"/>
   </include>
 
+  <!-- 8o Robo: Controle Manual Xbox (Bandeira LARANJA) -->
+  <include file="$(find robo_sumo)/launch/spawn_sumo.launch">
+    <arg name="robot_ns"   value="sumo_xbox"/>
+    <arg name="flag_color" value="Gazebo/Orange"/>
+    <arg name="x" value="2.600"/> <arg name="y" value="0.000"/> <arg name="z" value="0.005"/> <arg name="yaw" value="0.0"/>
+  </include>
+
   <!-- 4) Controladores dos 7 robos (6 estrategias classicas + IA PPO) -->
   <node name="ctrl_padrao" pkg="robo_sumo" type="sumo_controller_v1.py" output="screen">
     <param name="robot_ns" value="sumo_padrao"/>     <param name="strategy" value="padrao"/>
@@ -106,4 +113,12 @@
     <param name="model_path" value="$(arg model_path)"/>
     <param name="auto_start" value="$(arg auto_start)"/> <param name="interactive_keys" value="false"/>
   </node>
+
+  <node name="ctrl_xbox" pkg="robo_sumo" type="sumo_controller_v1.py" output="screen">
+    <param name="robot_ns" value="sumo_xbox"/>       <param name="strategy" value="controle_xbox"/>
+    <param name="auto_start" value="$(arg auto_start)"/> <param name="interactive_keys" value="false"/>
+  </node>
+
+  <!-- Receptor UDP do Controle Xbox (porta 9876) -->
+  <node name="xbox_ros_receiver" pkg="robo_sumo" type="xbox_ros_receiver.py" output="screen"/>
 </launch>

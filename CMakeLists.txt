@@ -26,5 +26,6 @@ catkin_install_python(PROGRAMS
   scripts/sumo_referee.py
   scripts/sumo_sensor_processor.py
   scripts/sumo_teleop_test.py
+  scripts/xbox_ros_receiver.py
   DESTINATION ${CATKIN_PACKAGE_BIN_DESTINATION}
 )

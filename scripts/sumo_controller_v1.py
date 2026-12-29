@@ -23,13 +23,14 @@ except Exception:
     HAS_TTY = False
 
 STRATEGIES = [
-    "padrao",       # 1: Busca reta lenta + giro 150 na borda + ataque frontal
-    "tornado",      # 2: Giro radar no centro c/ 2 bandeiras abertas + bote
-    "arco_flanco",  # 3: Abertura curva p/ flanco c/ bandeira interna de isca
-    "matador",      # 4: Toureiro (isca com 1 bandeira + esquiva lateral + contra-ataque)
-    "woodpecker",   # 5: Pica-pau (pulsos anda/para + finta de bandeiras)
-    "emboscada",    # 6: Recuo tatico na largada + espera c/ bandeiras + contra-ataque
-    "ml_ppo",       # 7: Controlador de Machine Learning (PPO treinado em RL)
+    "padrao",         # 1: Busca reta lenta + giro 150 na borda + ataque frontal
+    "tornado",        # 2: Giro radar no centro c/ 2 bandeiras abertas + bote
+    "arco_flanco",    # 3: Abertura curva p/ flanco c/ bandeira interna de isca
+    "matador",        # 4: Toureiro (isca com 1 bandeira + esquiva lateral + contra-ataque)
+    "woodpecker",     # 5: Pica-pau (pulsos anda/para + finta de bandeiras)
+    "emboscada",      # 6: Recuo tatico na largada + espera c/ bandeiras + contra-ataque
+    "ml_ppo",         # 7: Controlador de Machine Learning (PPO treinado em RL)
+    "controle_xbox",  # 8: Controle Manual via Controle Xbox (RT/LT + Analogico X + LB/RB/A/Y)
 ]
 
 STANDALONE_HELP = """
@@ -76,6 +77,8 @@ class SumoControllerV1:
         self.ml_prev_vw = [0.0, 0.0]
         self.ml_last_time = rospy.Time(0)
         self.ml_last_twist = Twist()
+        self.xbox_twist = Twist()
+        self.xbox_flags = (0.0, 0.0)
         default_model = os.path.join(
             os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
             "rl",
@@ -132,6 +135,15 @@ class SumoControllerV1:
         rospy.Subscriber(f"/{self.ns}/ctrl_cmd", String, self.arena_cmd_cb, queue_size=10)
         rospy.Subscriber("/sumo_arena/mode", String, self.mode_cb, queue_size=5)
         rospy.Subscriber(f"/{self.ns}/set_strategy", String, self.strategy_cb, queue_size=5)
+        rospy.Subscriber("/xbox/cmd_vel", Twist, self.xbox_vel_cb, queue_size=5)
+        rospy.Subscriber("/xbox/flags", Float32MultiArray, self.xbox_flags_cb, queue_size=5)
+
+    def xbox_vel_cb(self, msg: Twist):
+        self.xbox_twist = msg
+
+    def xbox_flags_cb(self, msg: Float32MultiArray):
+        if len(msg.data) >= 2:
+            self.xbox_flags = (float(msg.data[0]), float(msg.data[1]))
 
     def mode_cb(self, msg: String):
         self.arena_mode = msg.data.strip().lower()
@@ -263,6 +275,15 @@ class SumoControllerV1:
             return
 
         now = rospy.Time.now()
+
+        # =====================================================================
+        # MODO 8: CONTROLE MANUAL VIA CONTROLE XBOX
+        # =====================================================================
+        if self.strategy == "controle_xbox":
+            self.set_state("MANUAL_XBOX")
+            self.set_flags(self.xbox_flags[0], self.xbox_flags[1])
+            self.pub_vel.publish(self.xbox_twist)
+            return
 
         # =====================================================================
         # MODO 7: CONTROLADOR DE MACHINE LEARNING (PPO) a 20 Hz
