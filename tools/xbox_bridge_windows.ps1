@@ -1,4 +1,4 @@
-﻿param(
+param(
     [int]$Slot = 0,
     [int]$Port = 9876,
     [int]$Hz = 50
@@ -47,7 +47,7 @@ foreach ($ip in $targets) {
 }
 
 Write-Host "============================================================" -ForegroundColor Cyan
-Write-Host "   PONTE CONTROLE XBOX -> ROS (RoboSumoROS) — ATIVA" -ForegroundColor Cyan
+Write-Host "   PONTE CONTROLE XBOX -> ROS (RoboSumoROS) - ATIVA" -ForegroundColor Cyan
 Write-Host "============================================================" -ForegroundColor Cyan
 Write-Host (" Destinos UDP : " + ($targets -join ", ") + " (porta $Port @ ${Hz}Hz)")
 Write-Host " RT / LT      : Frente / Re (proporcional)"
