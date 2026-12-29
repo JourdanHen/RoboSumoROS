@@ -165,8 +165,8 @@ Prepara uma partida **1v1 entre dois robôs (`sumo1` vs `sumo2`)**.
 | Argumento | Padrão | Opções | O que faz / O que ativa |
 |-----------|--------|--------|-------------------------|
 | `ringue` | `4` | `1`, `2`, `3`, `4` | Escolhe em qual ringue os 2 robôs nascem: `4` = **Pista Grande (`Ø 154 cm`)**, `3` = Intermediário (`Ø 105 cm`), `1` = Oficial Mini-Sumô (`Ø 77 cm`), `2` = Compacto (`Ø 55 cm`). |
-| `est1` | `matador` | `padrao`, `tornado`, `arco_flanco`, `matador`, `woodpecker`, `emboscada` | Define a estratégia inicial de combate do **`sumo1`** (detalhes em [`ESTRATEGIAS.md`](ESTRATEGIAS.md)). |
-| `est2` | `padrao` | `padrao`, `tornado`, `arco_flanco`, `matador`, `woodpecker`, `emboscada` | Define a estratégia inicial de combate do **`sumo2`**. |
+| `est1` | `matador` | `padrao`, `tornado`, `arco_flanco`, `matador`, `woodpecker`, `emboscada`, `ml_ppo`, `controle_xbox` | Define a estratégia inicial de combate do **`sumo1`** (detalhes em [`ESTRATEGIAS.md`](ESTRATEGIAS.md)). |
+| `est2` | `padrao` | `padrao`, `tornado`, `arco_flanco`, `matador`, `woodpecker`, `emboscada`, `ml_ppo`, `controle_xbox` | Define a estratégia inicial de combate do **`sumo2`**. |
 | `auto_start` | `false` | `true` / `false` | `false`: os dois robôs nascem **PARADOS** aguardando o comando `s` no `sumo_arena.py`. `true`: os dois robôs já ligam automaticamente juntos assim que nascem. |
 | `mapa` | `treinos` | `treinos`, `pista`, `dojo` | Seleciona o arquivo `.world` carregado no Gazebo. |
 | `gui` | `true` | `true` / `false` | `false` roda o Gazebo em modo *headless* (sem janela 3D, ideal para treino rápido de IA). |
@@ -212,8 +212,9 @@ roslaunch robo_sumo gazebo.launch mapa:=pista
 
 | Comando | O que faz | O que ativa / Tópicos utilizados |
 |---------|-----------|----------------------------------|
-| `rosrun robo_sumo sumo_arena.py` | **Central Completa de Controle da Arena (Menu Interativo — 1 ou 2 Robôs)** — escolhe estratégia `1..6` de cada robô (`e`/`t`), troca pista (`1..4`), alterna `2 Robôs ↔ Caixa 500g` (`m`), pausa/retoma (`p`/`s`), contagem 5s (`c`), reseta (`r`) e zera placar (`z`). | Publica em `/sumo_arena/command`, `/sumo_arena/active_ring`, `/sumo_arena/mode`, `/sumo1/set_strategy`, `/sumo2/set_strategy` e chama `/gazebo/set_model_state`. |
-| `rosrun robo_sumo sumo_batalha6.py` | **Painel + Árbitro da Batalha de 6 Robôs** — controla a largada simultânea dos 6, para individualmente quem sair do ringue, coroa o último sobrevivente, mantém ranking de vitórias e embaralha o hexágono (`e`). | Controla `sumo_padrao`, `sumo_matador`, `sumo_tornado`, `sumo_arco`, `sumo_woodpecker` e `sumo_emboscada` via `/<ns>/ctrl_cmd` e `/sumo_arena/command`. |
+| `rosrun robo_sumo sumo_arena.py` | **Central Completa de Controle da Arena (Menu Interativo — 1 ou 2 Robôs)** — escolhe estratégia `1..8` (6 clássicas + IA + Xbox) de cada robô (`e`/`t`), troca pista (`1..4`), alterna `2 Robôs ↔ Caixa 500g` (`m`), pausa/retoma (`p`/`s`), contagem 5s (`c`), reseta (`r`) e zera placar (`z`). | Publica em `/sumo_arena/command`, `/sumo_arena/active_ring`, `/sumo_arena/mode`, `/sumo1/set_strategy`, `/sumo2/set_strategy` e chama `/gazebo/set_model_state`. |
+| `rosrun robo_sumo sumo_batalha6.py` | **Painel + Árbitro do Todos Contra Todos (2 a 8 Robôs)** — ativa/desativa qualquer robô pelas teclas `1..8` (6 clássicos + IA Ciano + Xbox Laranja), para individualmente quem sair do ringue, coroa o último sobrevivente e mantém ranking de vitórias. | Controla os 8 robôs (`sumo_padrao`..`sumo_ia`, `sumo_xbox`) via `/<ns>/ctrl_cmd` e `/sumo_arena/command`. |
+| `rosrun robo_sumo xbox_ros_receiver.py` | *(Automático nos launches)* **Receptor UDP do Controle Xbox** — recebe os comandos de `tools/xbox_bridge_windows.ps1` (porta `9876`) e traduz em velocidade, bandeiras e largada/reset. | Publica `/xbox/cmd_vel`, `/xbox/flags`, `/sumo_arena/command` e `/sumo_arena/xbox_reset`. |
 | `rosrun robo_sumo sumo_monitor.py` | **Monitor em Tempo Real (Dashboard em outro terminal)** — mostra placar oficial, estratégia ativa, estado da FSM, sensores de oponente/borda e vencedor do round. | Apenas leitura (`/sumo_arena/match_status`, `/gazebo/model_states`, `/<ns>/active_strategy`, `/<ns>/controller_state`, sensores). |
 | `rosrun robo_sumo sumo_referee.py` | *(Automático nos launches)* **Árbitro Oficial da Partida** — detecta saída do ringue a `30 Hz`, **para imediatamente os dois robôs (`FIM_ROUND`)** na derrota e contabiliza o placar. | Lê `/gazebo/model_states` e publica `"finish"` em `/sumo_arena/command` + placar em `/sumo_arena/match_status`. |
 | `rosrun robo_sumo sumo_controller_ml.py` | **Controlador de Machine Learning (Inferência PPO)** — carrega `rl/models/ppo_sumo_latest.zip` e controla velocidades + 2 bandeiras a `20 Hz` plug-and-play com `sumo_arena.py` e `sumo_monitor.py`. | Lê `/<ns>/opponent_sensors`, `/<ns>/border_sensors`, `/<ns>/joint_states`, `/sumo_arena/command`; publica `/<ns>/cmd_vel`, `/<ns>/flags/*` e `/<ns>/active_strategy` (`ml_ppo`). |
@@ -234,8 +235,8 @@ roslaunch robo_sumo gazebo.launch mapa:=pista
 | **`r`** | **RESETAR ROUND:** Para os robôs, ergue as bandeiras para `0°` e reposiciona na largada do ringue atual. |
 | **`z`** | **ZERAR PLACAR:** Reinicia o placar oficial (`SUMO1 [0] x [0] SUMO2`). |
 | **`m`** | **ALTERNAR MODO:** Troca ao vivo entre **Duelo 2 Robôs (`sumo1 vs sumo2`)** e **Treino 1 Robô vs Caixa `500 g`**. |
-| **`e`** | **ESCOLHER ESTRATÉGIA DO `SUMO1`:** Pausa a luta automaticamente e abre o seletor numerado **`[1..7]`** (`padrao`, `tornado`, `arco_flanco`, `matador`, `woodpecker`, `emboscada`, **`ml_ppo` [IA]**). |
-| **`t`** | **ESCOLHER ESTRATÉGIA DO `SUMO2`:** Pausa a luta automaticamente e abre o seletor numerado **`[1..7]`** (permite inclusive **`IA vs IA`**!). |
+| **`e`** | **ESCOLHER ESTRATÉGIA DO `SUMO1`:** Pausa a luta automaticamente e abre o seletor numerado **`[1..8]`** (`padrao`, `tornado`, `arco_flanco`, `matador`, `woodpecker`, `emboscada`, **`ml_ppo` [IA]**, **`controle_xbox`**). |
+| **`t`** | **ESCOLHER ESTRATÉGIA DO `SUMO2`:** Pausa a luta automaticamente e abre o seletor numerado **`[1..8]`** (permite inclusive **`IA vs IA`** ou **Xbox vs IA**!). |
 | **`1`** | Muda a luta/treino para o **Ringue 1 (`Ø 77 cm` — Oficial Mini-Sumô)** e reposiciona os modelos. |
 | **`2`** | Muda a luta/treino para o **Ringue 2 (`Ø 55 cm` — Compacto)** e reposiciona os modelos. |
 | **`3`** | Muda a luta/treino para o **Ringue 3 (`Ø 105 cm` — Intermediário)** e reposiciona os modelos. |
